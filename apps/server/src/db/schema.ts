@@ -1,6 +1,9 @@
-import { pgTable, pgEnum, uuid, text, timestamp, boolean, primaryKey, uniqueIndex, index } from 'drizzle-orm/pg-core';
+import {
+  pgTable, pgEnum, uuid, text, timestamp, boolean, primaryKey, uniqueIndex, index,
+  integer, bigserial, jsonb, real, date, doublePrecision, smallint,
+} from 'drizzle-orm/pg-core';
 
-// Этап 1: пользователи и учётные записи. Остальные таблицы ТЗ добавляются на следующих этапах.
+// Схема базы данных. Описание полей — приложение к ТЗ, лист «Модель данных».
 
 export const userStatus = pgEnum('user_status', ['active', 'banned']);
 export const identityProvider = pgEnum('identity_provider', ['telegram', 'phone', 'email', 'vk', 'apple', 'google']);
@@ -55,4 +58,221 @@ export const userSettings = pgTable('user_settings', {
   userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
   swipeMode: swipeMode('swipe_mode').notNull().default('swipe'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ───────────────────────── Этап 2: контент, статистика, журнал ─────────────────────────
+
+export const sourceKind = pgEnum('source_kind', ['import_db', 'user_content']);
+export const contentType = pgEnum('content_type', ['joke', 'meme', 'reel']);
+export const moderationStatus = pgEnum('moderation_status', ['pending', 'done', 'error']);
+export const reviewStatus = pgEnum('review_status', ['unchecked', 'checked', 'blocked']);
+export const viewReaction = pgEnum('view_reaction', ['none', 'like', 'dislike', 'report']);
+export const shareStatus = pgEnum('share_status', ['prepared', 'sent', 'cancelled', 'error']);
+export const feedItemKind = pgEnum('feed_item_kind', ['ad', 'system', 'admin']);
+
+/** Источник контента: импортированная база или пользовательский контент. */
+export const sources = pgTable('sources', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  code: text('code').notNull().unique(),
+  kind: sourceKind('kind').notNull(),
+  name: text('name').notNull(),
+  description: text('description'),
+  url: text('url'),
+  license: text('license'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Отчёт по каждому запуску импорта. */
+export const importRuns = pgTable('import_runs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sourceId: uuid('source_id').notNull().references(() => sources.id),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp('finished_at', { withTimezone: true }),
+  status: text('status').notNull().default('running'),
+  total: integer('total').notNull().default(0),
+  imported: integer('imported').notNull().default(0),
+  alreadyImported: integer('already_imported').notNull().default(0),
+  duplicates: integer('duplicates').notNull().default(0),
+  empty: integer('empty').notNull().default(0),
+  errors: integer('errors').notNull().default(0),
+  notes: jsonb('notes'),
+});
+
+/** Элемент контента: анекдот, позже мем или рилс. */
+export const contentItems = pgTable(
+  'content_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shortId: text('short_id').notNull().unique(),
+    type: contentType('type').notNull().default('joke'),
+    sourceId: uuid('source_id').notNull().references(() => sources.id),
+    externalId: text('external_id').notNull(),
+    authorUserId: uuid('author_user_id').references(() => users.id),
+    text: text('text'),
+    mediaKey: text('media_key'),
+    textHash: text('text_hash').notNull(),
+    lengthChars: integer('length_chars').notNull(),
+    sourceScore: integer('source_score'),
+    sourceDate: date('source_date'),
+    moderationStatus: moderationStatus('moderation_status').notNull().default('pending'),
+    reviewStatus: reviewStatus('review_status').notNull().default('unchecked'),
+    reviewedBy: uuid('reviewed_by').references(() => users.id),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('content_source_external').on(t.sourceId, t.externalId),
+    uniqueIndex('content_text_hash').on(t.textHash),
+    index('content_source_score').on(t.sourceScore),
+    index('content_status').on(t.moderationStatus, t.reviewStatus),
+  ],
+);
+
+/** Метки тем от провайдеров модерации. */
+export const contentLabels = pgTable(
+  'content_labels',
+  {
+    contentId: uuid('content_id').notNull().references(() => contentItems.id, { onDelete: 'cascade' }),
+    label: text('label').notNull(),
+    provider: text('provider').notNull(),
+    flagged: boolean('flagged').notNull(),
+    score: real('score'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.contentId, t.label, t.provider] }), index('labels_label').on(t.label)],
+);
+
+/** Сырые ответы провайдеров модерации. */
+export const moderationResults = pgTable('moderation_results', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  contentId: uuid('content_id').notNull().references(() => contentItems.id, { onDelete: 'cascade' }),
+  provider: text('provider').notNull(),
+  raw: jsonb('raw'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Переключатели тем в админке (на запуске все включены). */
+export const topicSettings = pgTable('topic_settings', {
+  label: text('label').primaryKey(),
+  enabled: boolean('enabled').notNull().default(true),
+  updatedBy: uuid('updated_by').references(() => users.id),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Счётчики и рейтинг анекдота. */
+export const contentStats = pgTable(
+  'content_stats',
+  {
+    contentId: uuid('content_id').primaryKey().references(() => contentItems.id, { onDelete: 'cascade' }),
+    views: integer('views').notNull().default(0),
+    likes: integer('likes').notNull().default(0),
+    dislikes: integer('dislikes').notNull().default(0),
+    shares: integer('shares').notNull().default(0),
+    reports: integer('reports').notNull().default(0),
+    rating: doublePrecision('rating').notNull().default(0.5),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('stats_rating').on(t.rating), index('stats_views').on(t.views)],
+);
+
+/** Что пользователь уже видел: запрет повторов и итоговая реакция. */
+export const userContentViews = pgTable(
+  'user_content_views',
+  {
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    contentId: uuid('content_id').notNull().references(() => contentItems.id, { onDelete: 'cascade' }),
+    firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    reaction: viewReaction('reaction').notNull().default('none'),
+    shared: boolean('shared').notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.contentId] })],
+);
+
+/** Жалобы («Запрещенка!» клиента). */
+export const reports = pgTable(
+  'reports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    contentId: uuid('content_id').notNull().references(() => contentItems.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    afterReview: boolean('after_review').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('reports_content').on(t.contentId)],
+);
+
+/** Картинка анекдота для «Поделиться». */
+export const shareCards = pgTable(
+  'share_cards',
+  {
+    contentId: uuid('content_id').notNull().references(() => contentItems.id, { onDelete: 'cascade' }),
+    designVersion: smallint('design_version').notNull(),
+    bucketKey: text('bucket_key').notNull(),
+    telegramFileId: text('telegram_file_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.contentId, t.designVersion] })],
+);
+
+/** Попытки поделиться. */
+export const shares = pgTable('shares', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  contentId: uuid('content_id').notNull().references(() => contentItems.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  preparedMessageId: text('prepared_message_id'),
+  status: shareStatus('status').notNull().default('prepared'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Переходы по ссылке «Поделиться». */
+export const referrals = pgTable('referrals', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  invitedUserId: uuid('invited_user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  inviterUserId: uuid('inviter_user_id').references(() => users.id, { onDelete: 'set null' }),
+  contentId: uuid('content_id').references(() => contentItems.id, { onDelete: 'set null' }),
+  startParam: text('start_param').notNull(),
+  isNewUser: boolean('is_new_user').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Сессии для DAU и удержания. */
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    platform: text('platform').notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    lastEventAt: timestamp('last_event_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('sessions_user_started').on(t.userId, t.startedAt)],
+);
+
+/** Журнал событий (ТЗ, лист «События»). Хранится без срока удаления. */
+export const events = pgTable(
+  'events',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    sessionId: uuid('session_id'),
+    type: text('type').notNull(),
+    contentId: uuid('content_id'),
+    feedItemKind: text('feed_item_kind'),
+    payload: jsonb('payload'),
+    platform: text('platform'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('events_type_time').on(t.type, t.createdAt), index('events_user_time').on(t.userId, t.createdAt)],
+);
+
+/** Не-контентные элементы ленты (реклама, служебные сообщения). В MVP — заготовка. */
+export const feedItems = pgTable('feed_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: feedItemKind('kind').notNull(),
+  payload: jsonb('payload').notNull(),
+  targeting: jsonb('targeting'),
+  activeFrom: timestamp('active_from', { withTimezone: true }),
+  activeTo: timestamp('active_to', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });

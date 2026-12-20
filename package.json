@@ -3,8 +3,13 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "workspaces": ["packages/*", "apps/*"],
-  "engines": { "node": ">=22" },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "npm run build -w @ts/miniapp && npm run build -w @ts/server",
     "start": "npm run start -w @ts/server",
@@ -12,6 +17,7 @@
     "dev:miniapp": "npm run dev -w @ts/miniapp",
     "test": "npm run test -w @ts/core -w @ts/server",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "db:generate": "npm run db:generate -w @ts/server"
+    "db:generate": "npm run db:generate -w @ts/server",
+    "import": "npm run import -w @ts/server --"
   }
 }

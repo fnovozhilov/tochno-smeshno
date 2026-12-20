@@ -1,0 +1,116 @@
+import { eq, inArray, and, sql } from 'drizzle-orm';
+import type { Db } from '../db/client.js';
+import { contentItems, contentStats, importRuns, sources } from '../db/schema.js';
+import { cleanJokeText, newShortId, textHash } from '../content/clean.js';
+import type { Importer, RawItem } from './types.js';
+
+export interface ImportOptions {
+  limit?: number;
+  batchSize?: number;
+  onProgress?: (done: number) => void;
+}
+
+export interface ImportReport {
+  runId: string;
+  total: number;
+  imported: number;
+  alreadyImported: number;
+  duplicates: number;
+  empty: number;
+  errors: number;
+}
+
+/** Импорт одной базы: очистка → дедупликация → запись. Повторный запуск не создаёт дублей. */
+export async function runImport(db: Db, importer: Importer, file: string, opts: ImportOptions = {}): Promise<ImportReport> {
+  const batchSize = opts.batchSize ?? 1000;
+  const s = importer.source;
+  await db
+    .insert(sources)
+    .values({ code: s.code, kind: 'import_db', name: s.name, description: s.description, url: s.url, license: s.license })
+    .onConflictDoUpdate({ target: sources.code, set: { name: s.name, description: s.description, url: s.url, license: s.license } });
+  const [src] = await db.select({ id: sources.id }).from(sources).where(eq(sources.code, s.code));
+  const [run] = await db.insert(importRuns).values({ sourceId: src.id }).returning({ id: importRuns.id });
+
+  const rep: ImportReport = { runId: run.id, total: 0, imported: 0, alreadyImported: 0, duplicates: 0, empty: 0, errors: 0 };
+  let batch: RawItem[] = [];
+
+  const flush = async () => {
+    if (!batch.length) return;
+    const items = batch;
+    batch = [];
+    // уже загруженные из этого источника
+    const existing = await db
+      .select({ ext: contentItems.externalId })
+      .from(contentItems)
+      .where(and(eq(contentItems.sourceId, src.id), inArray(contentItems.externalId, items.map((i) => i.externalId))));
+    const seen = new Set(existing.map((e) => e.ext));
+    const rows: (typeof contentItems.$inferInsert)[] = [];
+    const hashesInBatch = new Set<string>();
+    for (const it of items) {
+      if (seen.has(it.externalId)) {
+        rep.alreadyImported++;
+        continue;
+      }
+      seen.add(it.externalId);
+      const text = cleanJokeText(it.text);
+      if (!text) {
+        rep.empty++;
+        continue;
+      }
+      const h = textHash(text);
+      if (hashesInBatch.has(h)) {
+        rep.duplicates++;
+        continue;
+      }
+      hashesInBatch.add(h);
+      rows.push({
+        shortId: newShortId(),
+        type: 'joke',
+        sourceId: src.id,
+        externalId: it.externalId,
+        text,
+        textHash: h,
+        lengthChars: [...text].length,
+        sourceScore: it.sourceScore ?? null,
+        sourceDate: it.sourceDate ? it.sourceDate.toISOString().slice(0, 10) : null,
+      });
+    }
+    if (!rows.length) return;
+    try {
+      // Совпадение текста с уже загруженным (из любого источника) — дубль: строка пропускается.
+      const inserted = await db.insert(contentItems).values(rows).onConflictDoNothing().returning({ id: contentItems.id });
+      rep.imported += inserted.length;
+      rep.duplicates += rows.length - inserted.length;
+      if (inserted.length) {
+        await db.insert(contentStats).values(inserted.map((r) => ({ contentId: r.id }))).onConflictDoNothing();
+      }
+    } catch (e) {
+      rep.errors += rows.length;
+      console.error('Ошибка записи пачки:', (e as Error).message);
+    }
+  };
+
+  try {
+    for await (const it of importer.read(file)) {
+      if (opts.limit && rep.total >= opts.limit) break;
+      rep.total++;
+      batch.push(it);
+      if (batch.length >= batchSize) {
+        await flush();
+        opts.onProgress?.(rep.total);
+      }
+    }
+    await flush();
+    await db
+      .update(importRuns)
+      .set({ ...rep, status: 'done', finishedAt: sql`now()` })
+      .where(eq(importRuns.id, run.id));
+  } catch (e) {
+    await db
+      .update(importRuns)
+      .set({ ...rep, status: 'failed', finishedAt: sql`now()`, notes: { error: String((e as Error).message) } })
+      .where(eq(importRuns.id, run.id));
+    throw e;
+  }
+  return rep;
+}
