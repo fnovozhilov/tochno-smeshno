@@ -8,6 +8,8 @@ import type { Config } from './config.js';
 import type { Db } from './db/client.js';
 import { authPlugin } from './auth/plugin.js';
 import { meRoutes } from './routes/me.js';
+import { feedRoutes } from './routes/feed.js';
+import { createRatingStrategy } from './feed/strategy.js';
 import { createBot, webhookSecret } from './bot/bot.js';
 
 function findMiniappDist(): string | null {
@@ -17,12 +19,19 @@ function findMiniappDist(): string | null {
 }
 
 export async function buildApp(config: Config, db: Db) {
-  const app = Fastify({ logger: { level: config.APP_ENV === 'local' ? 'info' : 'info' }, trustProxy: true });
+  const app = Fastify({ logger: { level: 'info' }, trustProxy: true });
+  // Ошибки проверки входных данных — 400, а не 500.
+  app.setErrorHandler((err, req, reply) => {
+    if (err instanceof Error && err.name === 'ZodError') return reply.code(400).send({ error: 'bad_request' });
+    req.log.error(err);
+    return reply.code(500).send({ error: 'internal' });
+  });
 
   app.get('/health', async () => ({ ok: true, env: config.APP_ENV }));
 
   await app.register(authPlugin, { config, db });
-  await app.register(meRoutes, { config });
+  await app.register(meRoutes, { config, db });
+  await app.register(feedRoutes, { config, db, strategy: createRatingStrategy(db, config) });
 
   const bot = createBot(config);
   if (config.botMode === 'webhook') {

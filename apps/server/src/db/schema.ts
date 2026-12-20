@@ -115,6 +115,8 @@ export const contentItems = pgTable(
     sourceScore: integer('source_score'),
     sourceDate: date('source_date'),
     moderationStatus: moderationStatus('moderation_status').notNull().default('pending'),
+    /** Каким набором провайдеров и версий размечен (например, keywords@1,profanity@1). */
+    moderationVersion: text('moderation_version'),
     reviewStatus: reviewStatus('review_status').notNull().default('unchecked'),
     reviewedBy: uuid('reviewed_by').references(() => users.id),
     reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
@@ -123,8 +125,10 @@ export const contentItems = pgTable(
   (t) => [
     uniqueIndex('content_source_external').on(t.sourceId, t.externalId),
     uniqueIndex('content_text_hash').on(t.textHash),
-    index('content_source_score').on(t.sourceScore),
+    // Новинки выбираются в порядке оценки из исходной базы — индекс в том же порядке.
+    index('content_source_score_desc').on(t.sourceScore.desc().nullsLast(), t.id),
     index('content_status').on(t.moderationStatus, t.reviewStatus),
+    index('content_moderation_version').on(t.moderationVersion),
   ],
 );
 

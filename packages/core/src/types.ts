@@ -14,4 +14,41 @@ export interface MeResponse {
   roles: Role[];
   isNewUser: boolean;
   env: string;
+  /** Сессия: передаётся в заголовке X-Session-Id со всеми событиями. */
+  sessionId: string;
+  config: ClientConfig;
 }
+
+/** Анекдот в ленте. */
+export interface ContentCard {
+  id: string;
+  shortId: string;
+  type: 'joke';
+  text: string;
+  /** Откуда взят в ленту (для статистики): новинка или по рейтингу. */
+  pool: FeedPool;
+}
+
+export type FeedPool = 'new' | 'top' | 'rest';
+
+/**
+ * Элемент ленты. В MVP приходит только content; ad и system — заготовка
+ * под рекламу и служебные сообщения (ТЗ, раздел 5.3).
+ */
+export type FeedItem =
+  | { kind: 'content'; card: ContentCard }
+  | { kind: 'ad'; id: string; payload: unknown }
+  | { kind: 'system'; id: string; payload: unknown };
+
+export interface FeedResponse {
+  items: FeedItem[];
+  /** true — непросмотренных анекдотов больше нет, показать заглушку. */
+  exhausted: boolean;
+}
+
+/** Настройки клиента, которые задаёт сервер. */
+export interface ClientConfig {
+  feedPrefetchAt: number;
+}
+
+export type Reaction = 'like' | 'dislike';

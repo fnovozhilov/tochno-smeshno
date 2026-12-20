@@ -2,11 +2,15 @@ import { loadConfig } from './config.js';
 import { createDb, runMigrations } from './db/client.js';
 import { buildApp } from './app.js';
 import { webhookSecret } from './bot/bot.js';
+import { enabledProviders } from './moderation/registry.js';
+import { ensureTopicSettings, startModerationWorker } from './moderation/worker.js';
 
 async function main() {
   const config = loadConfig();
   await runMigrations(config.DATABASE_URL);
   const { db, sql } = createDb(config.DATABASE_URL);
+  const providers = enabledProviders(config.MODERATION_PROVIDERS);
+  await ensureTopicSettings(db, providers);
   const { app, bot } = await buildApp(config, db);
 
   await app.listen({ port: config.PORT, host: '0.0.0.0' });
@@ -23,8 +27,11 @@ async function main() {
     app.log.info('bot polling');
   }
 
+  const stopWorker = config.MODERATION_WORKER === 'on' ? startModerationWorker(db, providers, app.log) : () => {};
+
   const shutdown = async () => {
     app.log.info('shutting down');
+    stopWorker();
     if (config.botMode === 'polling') await bot.stop();
     await app.close();
     await sql.end();

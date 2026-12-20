@@ -10,6 +10,8 @@ export interface CurrentUser {
   displayName: string | null;
   roles: Role[];
   isNewUser: boolean;
+  /** Параметр запуска текущего открытия (startapp). */
+  startParam: string | null;
 }
 
 function nameOf(u: TelegramUser): string | null {
@@ -41,20 +43,24 @@ export async function upsertTelegramUser(
     let isNewUser = false;
     if (found[0]) {
       userId = found[0].userId;
-      await tx
+      // Профиль обновляем не чаще раза в 5 минут, чтобы не писать в базу на каждый свайп.
+      const touched = await tx
         .update(users)
         .set({ lastSeenAt: sql`now()`, displayName, languageCode: tg.language_code ?? null })
-        .where(eq(users.id, userId));
-      await tx
-        .update(identities)
-        .set({
-          username: tg.username ?? null,
-          firstName: tg.first_name ?? null,
-          lastName: tg.last_name ?? null,
-          isPremium: tg.is_premium ?? null,
-          updatedAt: sql`now()`,
-        })
-        .where(and(eq(identities.provider, 'telegram'), eq(identities.providerUserId, providerUserId)));
+        .where(and(eq(users.id, userId), sql`${users.lastSeenAt} < now() - interval '5 minutes'`))
+        .returning({ id: users.id });
+      if (touched.length) {
+        await tx
+          .update(identities)
+          .set({
+            username: tg.username ?? null,
+            firstName: tg.first_name ?? null,
+            lastName: tg.last_name ?? null,
+            isPremium: tg.is_premium ?? null,
+            updatedAt: sql`now()`,
+          })
+          .where(and(eq(identities.provider, 'telegram'), eq(identities.providerUserId, providerUserId)));
+      }
     } else {
       const [u] = await tx
         .insert(users)
@@ -81,6 +87,6 @@ export async function upsertTelegramUser(
 
     const roles: Role[] = ['client'];
     if (adminIds.has(providerUserId)) roles.push('admin');
-    return { id: userId, telegramId: providerUserId, displayName, roles, isNewUser };
+    return { id: userId, telegramId: providerUserId, displayName, roles, isNewUser, startParam };
   });
 }

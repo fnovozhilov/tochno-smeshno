@@ -15,6 +15,20 @@
       "when": 1797735604484,
       "tag": "0001_content",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797741730268,
+      "tag": "0002_moderation_version",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797762075978,
+      "tag": "0003_feed_indexes",
+      "breakpoints": true
     }
   ]
 }

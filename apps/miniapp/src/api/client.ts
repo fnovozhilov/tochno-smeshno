@@ -1,4 +1,4 @@
-import type { MeResponse } from '@ts/core';
+import type { FeedResponse, MeResponse, Reaction, FeedPool } from '@ts/core';
 import { platform } from '../platform';
 
 export class ApiError extends Error {
@@ -7,14 +7,32 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+let sessionId: string | null = null;
+
+async function request<T>(path: string, init?: RequestInit & { keepalive?: boolean }): Promise<T> {
   const auth = platform.authHeader();
   if (!auth) throw new ApiError(401);
-  const res = await fetch(path, { ...init, headers: { ...(init?.headers ?? {}), Authorization: auth } });
+  const headers: Record<string, string> = { Authorization: auth, 'X-Platform': platform.kind };
+  if (sessionId) headers['X-Session-Id'] = sessionId;
+  if (init?.body) headers['Content-Type'] = 'application/json';
+  const res = await fetch(path, { ...init, headers: { ...headers, ...(init?.headers as Record<string, string> | undefined) } });
   if (!res.ok) throw new ApiError(res.status);
   return res.json() as Promise<T>;
 }
 
+/** Событие уходит в фоне; при обрыве — одна повторная попытка через 2 секунды. */
+function fireAndForget(path: string, body: unknown) {
+  const send = () => request(path, { method: 'POST', body: JSON.stringify(body), keepalive: true });
+  send().catch(() => setTimeout(() => send().catch(() => {}), 2000));
+}
+
 export const api = {
-  me: () => request<MeResponse>('/api/me'),
+  async me() {
+    const me = await request<MeResponse>('/api/me');
+    sessionId = me.sessionId;
+    return me;
+  },
+  feed: (exclude: string[]) => request<FeedResponse>(`/api/feed?exclude=${encodeURIComponent(exclude.join(','))}`),
+  view: (contentId: string, pool: FeedPool, position: number) => fireAndForget('/api/feed/view', { contentId, pool, position }),
+  react: (contentId: string, reaction: Reaction, msOnCard: number) => fireAndForget('/api/feed/react', { contentId, reaction, msOnCard }),
 };

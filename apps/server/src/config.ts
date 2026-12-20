@@ -17,6 +17,21 @@ const schema = z.object({
   RAILWAY_PUBLIC_DOMAIN: z.string().optional(),
   /** webhook — для Railway; polling — для локальной отладки; off — бот выключен. */
   BOT_MODE: z.enum(['webhook', 'polling', 'off']).optional(),
+  /** Включённые провайдеры модерации через запятую. */
+  MODERATION_PROVIDERS: z.string().default('profanity,keywords'),
+  /** Фоновая разметка на сервере: on/off. */
+  MODERATION_WORKER: z.enum(['on', 'off']).default('on'),
+  // ── Лента и рейтинг (ТЗ, раздел 4.3; приложение, лист «Параметры») ──
+  RATING_A: z.coerce.number().default(1),
+  RATING_B: z.coerce.number().default(10),
+  RATING_C: z.coerce.number().default(1),
+  RATING_D: z.coerce.number().default(2),
+  NEW_CONTENT_SHARE: z.coerce.number().min(0).max(1).default(0.15),
+  NEW_CONTENT_MAX_VIEWS: z.coerce.number().int().positive().default(20),
+  FEED_BATCH_SIZE: z.coerce.number().int().positive().max(100).default(20),
+  FEED_PREFETCH_AT: z.coerce.number().int().nonnegative().default(5),
+  /** Длиннее — анекдот «длинный» и не показывается. Порог уточняется на этапе дизайна. */
+  MAX_TEXT_LENGTH: z.coerce.number().int().positive().default(1000),
   /** Сколько секунд initData считается свежей. */
   INIT_DATA_MAX_AGE_SEC: z.coerce.number().default(24 * 60 * 60),
 });

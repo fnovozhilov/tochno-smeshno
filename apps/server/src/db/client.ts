@@ -14,7 +14,8 @@ function sslFor(url: string): 'prefer' | false {
 }
 
 export function createDb(url: string, max = 10) {
-  const sql = postgres(url, { max, ssl: sslFor(url), connect_timeout: 30, idle_timeout: 60 });
+  // jit off: на коротких запросах ленты JIT-компиляция Postgres только добавляет ~0,2 с.
+  const sql = postgres(url, { max, ssl: sslFor(url), connect_timeout: 30, idle_timeout: 60, connection: { jit: 'off' } });
   const db = drizzle(sql, { schema });
   return { sql, db };
 }
