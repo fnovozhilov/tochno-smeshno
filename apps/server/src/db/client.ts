@@ -7,15 +7,21 @@ import * as schema from './schema.js';
 
 export type Db = ReturnType<typeof createDb>['db'];
 
-export function createDb(url: string) {
-  const sql = postgres(url, { max: 10 });
+/** Для подключения из интернета (публичный адрес Railway) включаем шифрование, внутри Railway оно не нужно. */
+function sslFor(url: string): 'prefer' | false {
+  const host = new URL(url).hostname;
+  return host === 'localhost' || host === '127.0.0.1' || host.endsWith('.railway.internal') ? false : 'prefer';
+}
+
+export function createDb(url: string, max = 10) {
+  const sql = postgres(url, { max, ssl: sslFor(url), connect_timeout: 30, idle_timeout: 60 });
   const db = drizzle(sql, { schema });
   return { sql, db };
 }
 
 /** Применяет миграции из папки apps/server/drizzle при каждом запуске. */
 export async function runMigrations(url: string) {
-  const sql = postgres(url, { max: 1 });
+  const sql = postgres(url, { max: 1, ssl: sslFor(url), connect_timeout: 30 });
   const here = path.dirname(fileURLToPath(import.meta.url));
   // Из dist/index.js и из src/db/client.ts папка миграций находится по-разному.
   const candidates = [path.resolve(here, '../drizzle'), path.resolve(here, '../../drizzle')];

@@ -27,8 +27,11 @@ async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('Не задан DATABASE_URL (файл .env в корне проекта)');
 
-  await runMigrations(url);
-  const { db, sql } = createDb(url);
+  const { existsSync } = await import('node:fs');
+  if (!existsSync(file)) throw new Error(`Файл не найден: ${file}`);
+  const { withRetry } = await import('./import.js');
+  await withRetry('миграции', () => runMigrations(url));
+  const { db, sql } = createDb(url, 2);
   const started = Date.now();
   console.log(`Импорт ${importer.source.name} из ${file}${limit ? `, не больше ${limit}` : ''}. Чтение файла займёт 1–2 минуты…`);
   const rep = await runImport(db, importer, file, {
