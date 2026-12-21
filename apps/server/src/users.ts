@@ -28,6 +28,7 @@ export async function upsertTelegramUser(
   tg: TelegramUser,
   startParam: string | null,
   adminIds: Set<string>,
+  moderatorIds: Set<string> = new Set(),
 ): Promise<CurrentUser> {
   const providerUserId = String(tg.id);
   const displayName = nameOf(tg);
@@ -87,6 +88,13 @@ export async function upsertTelegramUser(
 
     const roles: Role[] = ['client'];
     if (adminIds.has(providerUserId)) roles.push('admin');
+    else if (moderatorIds.has(providerUserId)) roles.push('moderator');
     return { id: userId, telegramId: providerUserId, displayName, roles, isNewUser, startParam };
   });
 }
+
+/** Админ или модератор: может проверять и блокировать анекдоты. */
+export const isStaff = (u: { roles: Role[] }) => u.roles.includes('admin') || u.roles.includes('moderator');
+export const isAdmin = (u: { roles: Role[] }) => u.roles.includes('admin');
+export const staffRole = (u: { roles: Role[] }): 'admin' | 'moderator' | null =>
+  u.roles.includes('admin') ? 'admin' : u.roles.includes('moderator') ? 'moderator' : null;

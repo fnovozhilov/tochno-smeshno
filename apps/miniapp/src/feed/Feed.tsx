@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ContentCard, Reaction } from '@ts/core';
+import type { ContentCard, FeedMode, Reaction } from '@ts/core';
 import { shareCard } from './share';
 import { useFeed } from './useFeed';
 import { SwipeCard, type SwipeCardHandle } from './SwipeCard';
 
 /** Экран ленты. Оформление временное: дизайн утверждается на этапе 8. */
-export function Feed({ prefetchAt, first }: { prefetchAt: number; first: ContentCard | null }) {
-  const { queue, status, react, retry } = useFeed(prefetchAt, first);
+export function Feed({ prefetchAt, first, mode = 'normal', staff = false }: { prefetchAt: number; first: ContentCard | null; mode?: FeedMode; staff?: boolean }) {
+  const { queue, status, react, report, retry } = useFeed(prefetchAt, first, mode);
   const [sharing, setSharing] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const topRef = useRef<SwipeCardHandle>(null);
@@ -32,13 +32,26 @@ export function Feed({ prefetchAt, first }: { prefetchAt: number; first: Content
   if (!queue.length)
     return (
       <div className="center stub">
-        <p className="stub-title">Ты просмотрел все анекдоты</p>
-        <p>Заходи попозже, чтобы увидеть свежие.</p>
+        {mode === 'recheck' ? (
+          <p className="stub-title">Всё перепроверено</p>
+        ) : (
+          <>
+            <p className="stub-title">Ты просмотрел все анекдоты</p>
+            <p>Заходи попозже, чтобы увидеть свежие.</p>
+          </>
+        )}
       </div>
     );
 
   const [top, next] = queue;
   const onSwiped = (r: Reaction) => react(r);
+  const onReport = () => {
+    topRef.current?.flingUp(() => {
+      report();
+      setToast(staff ? 'Заблокировано' : 'Спасибо, передали модераторам');
+      setTimeout(() => setToast(null), 1800);
+    });
+  };
   const onShare = async () => {
     if (sharing) return;
     setSharing(true);
@@ -57,12 +70,14 @@ export function Feed({ prefetchAt, first }: { prefetchAt: number; first: Content
       )}
       <SwipeCard key={top.id} ref={topRef} card={top} onSwiped={onSwiped} />
       <div className="bottom">
-        <span className="hint">← не смешно</span>
+        <button className="report" onClick={onReport} aria-label={staff ? 'Запрещенка: заблокировать анекдот' : 'Запрещенка: пожаловаться на анекдот'}>
+          Запрещенка!
+        </button>
         <button className="share" onClick={onShare} disabled={sharing} aria-label="Поделиться анекдотом">
           {sharing ? '…' : 'Поделиться'}
         </button>
-        <span className="hint">смешно →</span>
       </div>
+      <p className="hint">← не смешно · смешно →</p>
       {toast && <div className="toast">{toast}</div>}
     </div>
   );

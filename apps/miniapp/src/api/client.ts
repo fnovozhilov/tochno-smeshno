@@ -1,4 +1,4 @@
-import type { FeedResponse, MeResponse, Reaction, FeedPool, SharePrepareResponse } from '@ts/core';
+import type { FeedResponse, MeResponse, Reaction, FeedPool, FeedMode, SharePrepareResponse, TopicSetting } from '@ts/core';
 import { platform } from '../platform';
 
 export class ApiError extends Error {
@@ -32,9 +32,13 @@ export const api = {
     sessionId = me.sessionId;
     return me;
   },
-  feed: (exclude: string[]) => request<FeedResponse>(`/api/feed?exclude=${encodeURIComponent(exclude.join(','))}`),
+  feed: (exclude: string[], mode: FeedMode) => request<FeedResponse>(`/api/feed?mode=${mode}&exclude=${encodeURIComponent(exclude.join(','))}`),
   view: (contentId: string, pool: FeedPool, position: number) => fireAndForget('/api/feed/view', { contentId, pool, position }),
-  react: (contentId: string, reaction: Reaction, msOnCard: number) => fireAndForget('/api/feed/react', { contentId, reaction, msOnCard }),
+  react: (contentId: string, reaction: Reaction, msOnCard: number, pool: FeedPool, mode: FeedMode) =>
+    fireAndForget('/api/feed/react', { contentId, reaction, msOnCard, pool, mode }),
+  report: (contentId: string, pool: FeedPool, mode: FeedMode) => fireAndForget('/api/feed/report', { contentId, pool, mode }),
+  topics: () => request<TopicSetting[]>('/api/admin/topics'),
+  setTopic: (label: string, enabled: boolean) => request<{ ok: boolean }>('/api/admin/topics', { method: 'POST', body: JSON.stringify({ label, enabled }) }),
   sharePrepare: (contentId: string) => request<SharePrepareResponse>('/api/share/prepare', { method: 'POST', body: JSON.stringify({ contentId }) }),
   shareResult: (shareId: string, sent: boolean | null) => fireAndForget('/api/share/result', { shareId, sent }),
 };

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ContentCard, Reaction } from '@ts/core';
+import type { ContentCard, FeedMode, Reaction } from '@ts/core';
 import { api } from '../api/client';
 
 type Status = 'loading' | 'ready' | 'exhausted' | 'error';
@@ -8,7 +8,7 @@ type Status = 'loading' | 'ready' | 'exhausted' | 'error';
  * Очередь карточек ленты: подгрузка пачками заранее, учёт показов и свайпов.
  * Не зависит от способа ввода: свайп и (позже) кнопки вызывают один и тот же react().
  */
-export function useFeed(prefetchAt: number, first: ContentCard | null = null) {
+export function useFeed(prefetchAt: number, first: ContentCard | null = null, mode: FeedMode = 'normal') {
   // Анекдот из ссылки «Поделиться» стоит первым в очереди.
   const [queue, setQueue] = useState<ContentCard[]>(first ? [first] : []);
   const [status, setStatus] = useState<Status>('loading');
@@ -21,7 +21,7 @@ export function useFeed(prefetchAt: number, first: ContentCard | null = null) {
     if (loading.current) return;
     loading.current = true;
     try {
-      const res = await api.feed(current.map((c) => c.id));
+      const res = await api.feed(current.map((c) => c.id), mode);
       const cards = res.items.flatMap((i) => (i.kind === 'content' ? [i.card] : []));
       if (!cards.length) noMore.current = true;
       setQueue((q) => {
@@ -36,7 +36,7 @@ export function useFeed(prefetchAt: number, first: ContentCard | null = null) {
     } finally {
       loading.current = false;
     }
-  }, []);
+  }, [mode]);
 
   useEffect(() => {
     void load(first ? [first] : []);
@@ -62,11 +62,18 @@ export function useFeed(prefetchAt: number, first: ContentCard | null = null) {
     (reaction: Reaction) => {
       if (!top) return;
       const ms = shownAt.current?.id === top.id ? Date.now() - shownAt.current.at : 0;
-      api.react(top.id, reaction, ms);
+      api.react(top.id, reaction, ms, top.pool, mode);
       setQueue((q) => q.slice(1));
     },
-    [top],
+    [top, mode],
   );
+
+  /** «Запрещенка!» верхней карточки: жалоба (клиент) или блокировка (админ, модератор). */
+  const report = useCallback(() => {
+    if (!top) return;
+    api.report(top.id, top.pool, mode);
+    setQueue((q) => q.slice(1));
+  }, [top, mode]);
 
   const retry = useCallback(() => {
     setStatus('loading');
@@ -74,5 +81,5 @@ export function useFeed(prefetchAt: number, first: ContentCard | null = null) {
     void load([]);
   }, [load]);
 
-  return { queue, status, react, retry };
+  return { queue, status, react, report, retry };
 }

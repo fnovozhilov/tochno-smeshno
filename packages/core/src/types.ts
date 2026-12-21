@@ -29,10 +29,45 @@ export interface ContentCard {
   text: string;
   /** Откуда взят в ленту (для статистики): новинка или по рейтингу. */
   pool: FeedPool;
+  /** Только для админа и модератора: почему анекдот в их ленте. */
+  staff?: StaffInfo;
 }
 
-/** new — новинка, top — лучшие, rest — остальные, shared — анекдот, которым поделились (показывается первым). */
-export type FeedPool = 'new' | 'top' | 'rest' | 'shared';
+export interface StaffInfo {
+  /** Жалоб клиентов (анекдот из очереди жалоб). */
+  reports?: number;
+  /** Метки автоматики с найденными словами (режим перепроверки). */
+  labels?: { label: string; words: string[] }[];
+}
+
+/** Режим ленты: обычная или перепроверка запрещенки (только админ и модератор). */
+export type FeedMode = 'normal' | 'recheck';
+
+/** Русские названия тем. */
+export const LABEL_NAMES: Record<string, string> = {
+  profanity: 'Мат',
+  sexual: '18+',
+  politics: 'Политика',
+  religion: 'Религия',
+  ethnicity: 'Национальности',
+  military: 'Армия и война',
+  lgbt: 'ЛГБТ',
+  drugs: 'Наркотики',
+  suicide: 'Суицид',
+};
+
+export interface TopicSetting {
+  label: string;
+  enabled: boolean;
+  /** Анекдотов с этой меткой. */
+  count: number;
+}
+
+/**
+ * new — новинка, top — лучшие, rest — остальные, shared — анекдот, которым поделились (показывается первым),
+ * reports — очередь жалоб, recheck — перепроверка запрещенки.
+ */
+export type FeedPool = 'new' | 'top' | 'rest' | 'shared' | 'reports' | 'recheck';
 
 /**
  * Элемент ленты. В MVP приходит только content; ad и system — заготовка

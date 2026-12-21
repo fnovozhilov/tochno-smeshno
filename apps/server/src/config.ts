@@ -12,6 +12,11 @@ const schema = z.object({
     .string()
     .default('')
     .transform((s) => new Set(s.split(/[\s,;]+/).filter(Boolean))),
+  /** Модераторы: Telegram ID через запятую. */
+  MODERATOR_TELEGRAM_IDS: z
+    .string()
+    .default('')
+    .transform((s) => new Set(s.split(/[\s,;]+/).filter(Boolean))),
   /** Публичный адрес сервиса. В Railway подставляется сам из RAILWAY_PUBLIC_DOMAIN. */
   PUBLIC_URL: z.string().url().optional(),
   RAILWAY_PUBLIC_DOMAIN: z.string().optional(),

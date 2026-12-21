@@ -4,6 +4,6 @@ import path from 'node:path';
 
 export default defineConfig({
   plugins: [react()],
-  resolve: { alias: { '@ts/core': path.resolve(__dirname, '../../packages/core/src/index.ts') } },
+  resolve: { alias: { '@ts/core': path.resolve(import.meta.dirname, '../../packages/core/src/index.ts') } },
   server: { port: 5173, proxy: { '/api': 'http://localhost:3000' } },
 });
