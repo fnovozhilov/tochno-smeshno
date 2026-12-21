@@ -9,5 +9,7 @@ export function createWebBridge(): PlatformBridge {
     startParam: () => null,
     ready() {},
     colorScheme: () => (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
+    shareMessage: () => Promise.resolve(null),
+    openLink: (url) => void window.open(url, '_blank'),
   };
 }

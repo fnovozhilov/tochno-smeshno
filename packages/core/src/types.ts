@@ -17,6 +17,8 @@ export interface MeResponse {
   /** Сессия: передаётся в заголовке X-Session-Id со всеми событиями. */
   sessionId: string;
   config: ClientConfig;
+  /** Открыто по ссылке «Поделиться» — этот анекдот показать первым. */
+  sharedCard: ContentCard | null;
 }
 
 /** Анекдот в ленте. */
@@ -29,7 +31,8 @@ export interface ContentCard {
   pool: FeedPool;
 }
 
-export type FeedPool = 'new' | 'top' | 'rest';
+/** new — новинка, top — лучшие, rest — остальные, shared — анекдот, которым поделились (показывается первым). */
+export type FeedPool = 'new' | 'top' | 'rest' | 'shared';
 
 /**
  * Элемент ленты. В MVP приходит только content; ad и system — заготовка
@@ -52,3 +55,11 @@ export interface ClientConfig {
 }
 
 export type Reaction = 'like' | 'dislike';
+
+export interface SharePrepareResponse {
+  shareId: string;
+  /** null — подготовить не вышло, использовать fallbackUrl. */
+  preparedMessageId: string | null;
+  /** Запасной вариант для старых версий Telegram: отправка ссылки с текстом. */
+  fallbackUrl: string;
+}

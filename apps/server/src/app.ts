@@ -10,6 +10,7 @@ import { authPlugin } from './auth/plugin.js';
 import { meRoutes } from './routes/me.js';
 import { feedRoutes } from './routes/feed.js';
 import { createRatingStrategy } from './feed/strategy.js';
+import { shareRoutes } from './routes/share.js';
 import { createBot, webhookSecret } from './bot/bot.js';
 
 function findMiniappDist(): string | null {
@@ -34,6 +35,7 @@ export async function buildApp(config: Config, db: Db) {
   await app.register(feedRoutes, { config, db, strategy: createRatingStrategy(db, config) });
 
   const bot = createBot(config);
+  await app.register(shareRoutes, { config, db, botApi: bot.api });
   if (config.botMode === 'webhook') {
     const secret = await webhookSecret(config.BOT_TOKEN);
     app.post(`/bot/${secret}`, webhookCallback(bot, 'fastify', { secretToken: secret }));

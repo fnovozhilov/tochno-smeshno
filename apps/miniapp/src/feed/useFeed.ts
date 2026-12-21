@@ -8,8 +8,9 @@ type Status = 'loading' | 'ready' | 'exhausted' | 'error';
  * Очередь карточек ленты: подгрузка пачками заранее, учёт показов и свайпов.
  * Не зависит от способа ввода: свайп и (позже) кнопки вызывают один и тот же react().
  */
-export function useFeed(prefetchAt: number) {
-  const [queue, setQueue] = useState<ContentCard[]>([]);
+export function useFeed(prefetchAt: number, first: ContentCard | null = null) {
+  // Анекдот из ссылки «Поделиться» стоит первым в очереди.
+  const [queue, setQueue] = useState<ContentCard[]>(first ? [first] : []);
   const [status, setStatus] = useState<Status>('loading');
   const loading = useRef(false);
   const noMore = useRef(false);
@@ -38,7 +39,8 @@ export function useFeed(prefetchAt: number) {
   }, []);
 
   useEffect(() => {
-    void load([]);
+    void load(first ? [first] : []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [load]);
 
   // Показ верхней карточки и предзагрузка.

@@ -1,11 +1,14 @@
-import { useEffect, useRef } from 'react';
-import type { Reaction } from '@ts/core';
+import { useEffect, useRef, useState } from 'react';
+import type { ContentCard, Reaction } from '@ts/core';
+import { shareCard } from './share';
 import { useFeed } from './useFeed';
 import { SwipeCard, type SwipeCardHandle } from './SwipeCard';
 
 /** Экран ленты. Оформление временное: дизайн утверждается на этапе 8. */
-export function Feed({ prefetchAt }: { prefetchAt: number }) {
-  const { queue, status, react, retry } = useFeed(prefetchAt);
+export function Feed({ prefetchAt, first }: { prefetchAt: number; first: ContentCard | null }) {
+  const { queue, status, react, retry } = useFeed(prefetchAt, first);
+  const [sharing, setSharing] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
   const topRef = useRef<SwipeCardHandle>(null);
 
   // Стрелки клавиатуры — для проверки в браузере на компьютере.
@@ -36,6 +39,15 @@ export function Feed({ prefetchAt }: { prefetchAt: number }) {
 
   const [top, next] = queue;
   const onSwiped = (r: Reaction) => react(r);
+  const onShare = async () => {
+    if (sharing) return;
+    setSharing(true);
+    const r = await shareCard(top);
+    setSharing(false);
+    if (r === 'sent') setToast('Отправлено!');
+    if (r === 'error') setToast('Не получилось, попробуй ещё раз');
+    if (r === 'sent' || r === 'error') setTimeout(() => setToast(null), 2000);
+  };
   return (
     <div className="stack">
       {next && (
@@ -44,7 +56,14 @@ export function Feed({ prefetchAt }: { prefetchAt: number }) {
         </article>
       )}
       <SwipeCard key={top.id} ref={topRef} card={top} onSwiped={onSwiped} />
-      <p className="hint">← не смешно · смешно →</p>
+      <div className="bottom">
+        <span className="hint">← не смешно</span>
+        <button className="share" onClick={onShare} disabled={sharing} aria-label="Поделиться анекдотом">
+          {sharing ? '…' : 'Поделиться'}
+        </button>
+        <span className="hint">смешно →</span>
+      </div>
+      {toast && <div className="toast">{toast}</div>}
     </div>
   );
 }

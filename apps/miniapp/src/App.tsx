@@ -27,7 +27,7 @@ export function App() {
       {state.kind === 'loading' && <p className="center">Загрузка…</p>}
       {state.kind === 'outside' && <p className="center">Откройте приложение через бота в Telegram.</p>}
       {state.kind === 'error' && <p className="center error">{state.text}</p>}
-      {state.kind === 'ok' && <Feed prefetchAt={state.me.config.feedPrefetchAt} />}
+      {state.kind === 'ok' && <Feed prefetchAt={state.me.config.feedPrefetchAt} first={state.me.sharedCard} />}
     </main>
   );
 }

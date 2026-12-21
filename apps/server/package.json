@@ -20,6 +20,8 @@
     "fastify-plugin": "^6.0.1",
     "grammy": "^1.48.0",
     "postgres": "^4.3.0",
+    "satori": "^0.67.1",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {

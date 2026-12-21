@@ -13,4 +13,11 @@ export interface PlatformBridge {
   /** Сообщить платформе, что интерфейс готов. */
   ready(): void;
   colorScheme(): 'light' | 'dark';
+  /**
+   * Окно выбора чата для подготовленного сообщения. true — отправлено, false — отменено,
+   * null — платформа так не умеет (тогда используется openLink с запасной ссылкой).
+   */
+  shareMessage(preparedMessageId: string): Promise<boolean | null>;
+  /** Открыть ссылку t.me внутри Telegram (или в браузере вне его). */
+  openLink(url: string): void;
 }

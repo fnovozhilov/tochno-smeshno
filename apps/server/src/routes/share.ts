@@ -1,0 +1,114 @@
+import type { FastifyInstance } from 'fastify';
+import type { Api } from 'grammy';
+import { sql } from 'drizzle-orm';
+import { z } from 'zod';
+import type { RatingParams, SharePrepareResponse } from '@ts/core';
+import { computeRating } from '@ts/core';
+import type { Config } from '../config.js';
+import type { Db } from '../db/client.js';
+import { logEvent, sessionIdFrom } from '../feed/events.js';
+import { encodeStartParam } from '../share/startParam.js';
+import { CARD_H, CARD_W, createImageCache, renderShareCard } from '../share/render.js';
+
+const uuid = z.string().uuid();
+
+/**
+ * «Поделиться» (ТЗ, раздел 4.4):
+ * 1) prepare — сервер готовит сообщение (картинка + кнопка «Ещё смешнее →») через savePreparedInlineMessage;
+ * 2) Mini App открывает окно выбора чата (shareMessage);
+ * 3) result — Mini App сообщает, отправлено ли. Пересылка засчитывается только при отправке.
+ * Картинку Telegram забирает по ссылке /share/img/<id>.jpg (формат JPEG обязателен).
+ */
+export async function shareRoutes(app: FastifyInstance, opts: { config: Config; db: Db; botApi: Api }) {
+  const { config, db, botApi } = opts;
+  const params: RatingParams = { a: config.RATING_A, b: config.RATING_B, c: config.RATING_C, d: config.RATING_D };
+  const cache = createImageCache();
+  const appLink = (startParam: string) => `https://t.me/${config.BOT_USERNAME}/${config.MINIAPP_SHORT_NAME}?startapp=${startParam}`;
+
+  // Публичная картинка анекдота (без авторизации: её скачивает Telegram).
+  app.get('/share/img/:file', async (req, reply) => {
+    const { file } = req.params as { file: string };
+    const m = /^([0-9A-Za-z]{8})(?:-v\d+)?\.jpg$/.exec(file);
+    if (!m) return reply.code(404).send();
+    const key = `${m[1]}:${config.SHARE_CARD_DESIGN_VERSION}`;
+    let img = cache.get(key);
+    if (!img) {
+      const rows = await db.execute<{ text: string }>(sql`
+        select text from content_items where short_id = ${m[1]} and review_status <> 'blocked' and text is not null`);
+      if (!rows[0]) return reply.code(404).send();
+      img = await renderShareCard(rows[0].text, config.BOT_USERNAME);
+      cache.set(key, img);
+    }
+    return reply.header('Content-Type', 'image/jpeg').header('Cache-Control', 'public, max-age=604800, immutable').send(img);
+  });
+
+  app.post('/api/share/prepare', async (req, reply): Promise<SharePrepareResponse | void> => {
+    const b = z.object({ contentId: uuid }).parse(req.body);
+    const u = req.currentUser;
+    const sessionId = sessionIdFrom(req.headers['x-session-id']);
+    const rows = await db.execute<{ short_id: string; text: string }>(sql`
+      select short_id, text from content_items where id = ${b.contentId} and review_status <> 'blocked'`);
+    const item = rows[0];
+    if (!item) return reply.code(404).send({ error: 'not_found' });
+
+    const startParam = encodeStartParam(item.short_id, u.id);
+    const link = appLink(startParam);
+    const fallbackUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(`${item.text}\n\nЕщё смешнее — в «Точно смешно»`)}`;
+    const [share] = await db.execute<{ id: string }>(sql`
+      insert into shares (content_id, user_id) values (${b.contentId}, ${u.id}) returning id`);
+    await logEvent(db, { userId: u.id, sessionId, type: 'share_click', contentId: b.contentId });
+
+    if (!config.publicUrl) return { shareId: share.id, preparedMessageId: null, fallbackUrl };
+    try {
+      const photoUrl = `${config.publicUrl}/share/img/${item.short_id}-v${config.SHARE_CARD_DESIGN_VERSION}.jpg`;
+      const prepared = await botApi.savePreparedInlineMessage(
+        Number(u.telegramId),
+        {
+          type: 'photo',
+          id: share.id,
+          photo_url: photoUrl,
+          thumbnail_url: photoUrl,
+          photo_width: CARD_W,
+          photo_height: CARD_H,
+          caption: 'Ещё смешнее — в «Точно смешно»',
+          reply_markup: { inline_keyboard: [[{ text: 'Ещё смешнее →', url: link }]] },
+        },
+        { allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true, allow_bot_chats: false },
+      );
+      await db.execute(sql`update shares set prepared_message_id = ${prepared.id}, updated_at = now() where id = ${share.id}`);
+      return { shareId: share.id, preparedMessageId: prepared.id, fallbackUrl };
+    } catch (e) {
+      req.log.error({ err: String(e) }, 'savePreparedInlineMessage failed');
+      await db.execute(sql`update shares set status = 'error', updated_at = now() where id = ${share.id}`);
+      await logEvent(db, { userId: u.id, sessionId, type: 'share_error', contentId: b.contentId, payload: { error: String(e).slice(0, 300) } });
+      return { shareId: share.id, preparedMessageId: null, fallbackUrl };
+    }
+  });
+
+  /** Итог окна выбора чата. sent=null — открыт запасной вариант (ссылка), итог неизвестен. */
+  app.post('/api/share/result', async (req) => {
+    const b = z.object({ shareId: uuid, sent: z.boolean().nullable() }).parse(req.body);
+    const u = req.currentUser;
+    const sessionId = sessionIdFrom(req.headers['x-session-id']);
+    await db.transaction(async (tx) => {
+      const status = b.sent === true ? 'sent' : b.sent === false ? 'cancelled' : 'error';
+      const upd = await tx.execute<{ content_id: string }>(sql`
+        update shares set status = ${status}, updated_at = now()
+        where id = ${b.shareId} and user_id = ${u.id} and status in ('prepared', 'error') returning content_id`);
+      const contentId = upd[0]?.content_id;
+      if (!contentId) return;
+      if (b.sent === true) {
+        const [s] = await tx.execute<{ views: number; likes: number; shares: number }>(sql`
+          update content_stats set shares = shares + 1 where content_id = ${contentId} returning views, likes, shares`);
+        if (s) await tx.execute(sql`update content_stats set rating = ${computeRating(s, params)}, updated_at = now() where content_id = ${contentId}`);
+        await tx.execute(sql`
+          insert into user_content_views (user_id, content_id, shared) values (${u.id}, ${contentId}, true)
+          on conflict (user_id, content_id) do update set shared = true`);
+        await logEvent(tx, { userId: u.id, sessionId, type: 'share_sent', contentId, payload: { shareId: b.shareId } });
+      } else {
+        await logEvent(tx, { userId: u.id, sessionId, type: b.sent === false ? 'share_cancel' : 'share_fallback', contentId, payload: { shareId: b.shareId } });
+      }
+    });
+    return { ok: true };
+  });
+}

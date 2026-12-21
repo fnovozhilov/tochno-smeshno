@@ -1,4 +1,4 @@
-import type { FeedResponse, MeResponse, Reaction, FeedPool } from '@ts/core';
+import type { FeedResponse, MeResponse, Reaction, FeedPool, SharePrepareResponse } from '@ts/core';
 import { platform } from '../platform';
 
 export class ApiError extends Error {
@@ -35,4 +35,6 @@ export const api = {
   feed: (exclude: string[]) => request<FeedResponse>(`/api/feed?exclude=${encodeURIComponent(exclude.join(','))}`),
   view: (contentId: string, pool: FeedPool, position: number) => fireAndForget('/api/feed/view', { contentId, pool, position }),
   react: (contentId: string, reaction: Reaction, msOnCard: number) => fireAndForget('/api/feed/react', { contentId, reaction, msOnCard }),
+  sharePrepare: (contentId: string) => request<SharePrepareResponse>('/api/share/prepare', { method: 'POST', body: JSON.stringify({ contentId }) }),
+  shareResult: (shareId: string, sent: boolean | null) => fireAndForget('/api/share/result', { shareId, sent }),
 };

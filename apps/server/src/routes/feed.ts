@@ -27,7 +27,7 @@ export async function feedRoutes(app: FastifyInstance, opts: { config: Config; d
 
   /** Показ карточки. */
   app.post('/api/feed/view', async (req) => {
-    const b = z.object({ contentId: uuid, pool: z.enum(['new', 'top', 'rest']).optional(), position: z.number().int().optional() }).parse(req.body);
+    const b = z.object({ contentId: uuid, pool: z.enum(['new', 'top', 'rest', 'shared']).optional(), position: z.number().int().optional() }).parse(req.body);
     const userId = req.currentUser.id;
     await db.transaction(async (tx) => {
       const first = await recordView(tx, userId, b.contentId, params);

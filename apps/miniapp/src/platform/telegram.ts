@@ -8,6 +8,8 @@ interface TgWebApp {
   expand(): void;
   disableVerticalSwipes?: () => void;
   isVersionAtLeast(v: string): boolean;
+  shareMessage?: (id: string, cb?: (sent: boolean) => void) => void;
+  openTelegramLink(url: string): void;
 }
 
 function tg(): TgWebApp | null {
@@ -32,5 +34,10 @@ export function createTelegramBridge(): PlatformBridge {
       if (app.isVersionAtLeast('7.7')) app.disableVerticalSwipes?.();
     },
     colorScheme: () => app.colorScheme,
+    shareMessage(id) {
+      if (!app.isVersionAtLeast('8.0') || !app.shareMessage) return Promise.resolve(null);
+      return new Promise((resolve) => app.shareMessage!(id, (sent) => resolve(Boolean(sent))));
+    },
+    openLink: (url) => app.openTelegramLink(url),
   };
 }
