@@ -172,6 +172,8 @@ export const contentStats = pgTable(
     likes: integer('likes').notNull().default(0),
     dislikes: integer('dislikes').notNull().default(0),
     shares: integer('shares').notNull().default(0),
+    /** Сколько пользователей сейчас держат анекдот в сохранённых. */
+    saves: integer('saves').notNull().default(0),
     reports: integer('reports').notNull().default(0),
     rating: doublePrecision('rating').notNull().default(0.5),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -280,3 +282,14 @@ export const feedItems = pgTable('feed_items', {
   activeTo: timestamp('active_to', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Сохранённые анекдоты. При блокировке анекдота строки удаляются. */
+export const favorites = pgTable(
+  'favorites',
+  {
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    contentId: uuid('content_id').notNull().references(() => contentItems.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.contentId] }), index('favorites_user_time').on(t.userId, t.createdAt)],
+);

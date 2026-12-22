@@ -67,7 +67,7 @@ export interface TopicSetting {
  * new — новинка, top — лучшие, rest — остальные, shared — анекдот, которым поделились (показывается первым),
  * reports — очередь жалоб, recheck — перепроверка запрещенки.
  */
-export type FeedPool = 'new' | 'top' | 'rest' | 'shared' | 'reports' | 'recheck';
+export type FeedPool = 'new' | 'top' | 'rest' | 'shared' | 'reports' | 'recheck' | 'saved';
 
 /**
  * Элемент ленты. В MVP приходит только content; ad и system — заготовка
@@ -120,6 +120,8 @@ export interface StatsResponse {
     likes: number;
     dislikes: number;
     shares: number;
+    saves: number;
+    saveRate: number | null;
     viewsPerUserDay: number | null;
     likeRate: number | null;
     sharesPerUser: number | null;
@@ -136,6 +138,12 @@ export interface StatsResponse {
   };
   base: { total: number; available: number; long: number; hiddenTopics: number; blocked: number; pendingModeration: number };
   /** По темам — за всё время. */
-  topics: { label: string; enabled: boolean; items: number; views: number; likeRate: number | null; shares: number; sharesPer100Views: number | null; reports: number; blocked: number }[];
-  top: { shortId: string; text: string; rating: number; views: number; likes: number; shares: number }[];
+  topics: { label: string; enabled: boolean; items: number; views: number; likeRate: number | null; shares: number; sharesPer100Views: number | null; savesPer100Views: number | null; reports: number; blocked: number }[];
+  top: { shortId: string; text: string; rating: number; views: number; likes: number; shares: number; saves: number }[];
+}
+
+/** Сохранённый анекдот (экран «Сохранённые»). */
+export interface SavedItem {
+  card: ContentCard;
+  savedAt: string;
 }

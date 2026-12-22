@@ -8,15 +8,16 @@ type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 const idList = (ids: string[]): SQL => sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
 
 /**
- * Очередь жалоб (ТЗ, раздел 4.6): непроверенные анекдоты с жалобами, которых этот админ/модератор ещё не видел.
+ * Очередь жалоб (ТЗ, раздел 4.6): все непроверенные анекдоты с жалобами.
+ * Анекдот уходит из очереди только после свайпа (проверен) или «Запрещенки!» (заблокирован) админа или модератора —
+ * простой показ без действия (например, закрыли приложение) его из очереди не убирает.
  * Больше жалоб — выше; при равенстве — раньше первая жалоба.
  */
-export async function complaintQueue(db: Db, userId: string, exclude: string[], limit: number): Promise<ContentCard[]> {
+export async function complaintQueue(db: Db, _userId: string, exclude: string[], limit: number): Promise<ContentCard[]> {
   const rows = await db.execute<{ id: string; short_id: string; text: string; n: number }>(sql`
     select c.id, c.short_id, c.text, count(r.id)::int as n
     from reports r join content_items c on c.id = r.content_id
     where c.review_status = 'unchecked'
-      and not exists (select 1 from user_content_views v where v.user_id = ${userId} and v.content_id = c.id)
       ${exclude.length ? sql`and c.id not in (${idList(exclude)})` : sql``}
     group by c.id
     order by count(r.id) desc, min(r.created_at)
@@ -25,16 +26,15 @@ export async function complaintQueue(db: Db, userId: string, exclude: string[], 
 }
 
 /**
- * Перепроверка запрещенки (ТЗ, раздел 4.6): непроверенные анекдоты с любой меткой автоматики,
- * не виденные этим человеком, не длинные; от лучших по оценке anekdot.ru к худшим.
+ * Перепроверка запрещенки (ТЗ, раздел 4.6): непроверенные анекдоты с любой меткой автоматики, не длинные;
+ * от лучших по оценке anekdot.ru к худшим. Уходят после свайпа или «Запрещенки!» админа или модератора.
  */
-export async function recheckQueue(db: Db, cfg: Config, userId: string, exclude: string[], limit: number): Promise<ContentCard[]> {
+export async function recheckQueue(db: Db, cfg: Config, _userId: string, exclude: string[], limit: number): Promise<ContentCard[]> {
   const rows = await db.execute<{ id: string; short_id: string; text: string }>(sql`
     select c.id, c.short_id, c.text from content_items c
     where c.review_status = 'unchecked'
       and c.length_chars <= ${cfg.MAX_TEXT_LENGTH}
       and exists (select 1 from content_labels l where l.content_id = c.id and l.flagged)
-      and not exists (select 1 from user_content_views v where v.user_id = ${userId} and v.content_id = c.id)
       ${exclude.length ? sql`and c.id not in (${idList(exclude)})` : sql``}
     order by c.source_score desc nulls last, c.id
     limit ${limit}`);
@@ -66,11 +66,16 @@ export async function markChecked(tx: Tx, userId: string, contentId: string): Pr
 
 /** «Запрещенка!» админа/модератора: блокировка навсегда. Возвращает число жалоб и метки на момент блокировки. */
 export async function blockContent(tx: Tx, userId: string, contentId: string) {
-  const r = await tx.execute<{ reports: number; labels: string[] | null }>(sql`
+  const r = await tx.execute<{ reports: number; unsaved: number; labels: string[] | null }>(sql`
     with upd as (
       update content_items set review_status = 'blocked', reviewed_by = ${userId}, reviewed_at = now()
       where id = ${contentId} and review_status <> 'blocked' returning id)
+    , unsaved as (
+      -- Заблокированный анекдот исчезает из сохранённых у всех (ТЗ, раздел 4.4а).
+      delete from favorites where content_id in (select id from upd) returning content_id)
+    , zero as (update content_stats set saves = 0 where content_id in (select id from upd) returning content_id)
     select (select count(*)::int from reports where content_id = ${contentId}) as reports,
+           (select count(*)::int from unsaved) as unsaved,
            (select array_agg(distinct label) from content_labels where content_id = ${contentId} and flagged) as labels
     from upd`);
   return r[0] ?? null;
