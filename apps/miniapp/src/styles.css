@@ -22,16 +22,16 @@ body { margin: 0; font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-se
 .stamp { position: absolute; top: 18px; padding: 4px 10px; border: 3px solid; border-radius: 10px; font-weight: 800; font-size: 18px; text-transform: uppercase; pointer-events: none; }
 .stamp.like { left: 18px; color: #0e9f6e; transform: rotate(-10deg); }
 .stamp.nope { right: 18px; color: #e0452a; transform: rotate(10deg); }
-.bottom { position: absolute; left: 0; right: 0; bottom: 26px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.bottom { position: absolute; left: 0; right: 0; bottom: 26px; display: flex; align-items: center; justify-content: center; gap: 12px; }
 .hint { position: absolute; left: 0; right: 0; bottom: 4px; margin: 0; text-align: center; font-size: 12px; opacity: .7; }
-.share { min-height: 48px; min-width: 0; padding: 0 18px; border: 0; border-radius: 24px; background: #1e1b16; color: #fff; font-size: 17px; font-weight: 700; }
+.share { min-height: 48px; min-width: 160px; padding: 0 24px; border: 0; border-radius: 24px; background: #1e1b16; color: #fff; font-size: 17px; font-weight: 700; }
 .share:disabled { opacity: .6; }
 .toast { position: absolute; left: 50%; bottom: 90px; white-space: nowrap; transform: translateX(-50%); background: rgba(30,27,22,.9); color: #fff; padding: 8px 16px; border-radius: 16px; font-size: 14px; z-index: 5; }
 .link { background: none; border: 0; color: inherit; font-size: 15px; font-weight: 600; text-decoration: underline; min-height: 44px; padding: 0 4px; }
 .modes { display: flex; gap: 4px; margin: 4px 16px 0; padding: 4px; background: rgba(30,27,22,.12); border-radius: 14px; }
 .modes button { flex: 1; min-height: 40px; border: 0; border-radius: 10px; background: transparent; color: inherit; font-size: 15px; font-weight: 600; }
 .modes button.on { background: #fff; color: #1e1b16; }
-.report { min-height: 48px; padding: 0 12px; border: 2px solid #1e1b16; border-radius: 24px; background: transparent; color: inherit; font-size: 15px; font-weight: 700; }
+.report { min-height: 48px; padding: 0 16px; border: 2px solid #1e1b16; border-radius: 24px; background: transparent; color: inherit; font-size: 15px; font-weight: 700; }
 .badge { position: absolute; top: 14px; left: 18px; right: 18px; font-size: 13px; font-weight: 700; padding: 6px 10px; border-radius: 10px; z-index: 1; }
 .badge.reports { background: #ffe1d9; color: #9a2a12; }
 .badge.labels { background: #fff3c4; color: #6b5300; font-weight: 600; }
@@ -60,18 +60,3 @@ body { margin: 0; font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-se
 .top-list li { margin-bottom: 10px; }
 .top-text { white-space: pre-line; max-height: 4.5em; overflow: hidden; }
 .top-meta { font-size: 12px; color: #666; }
-.top-right { display: flex; align-items: center; gap: 4px; }
-.icon-btn { min-width: 44px; min-height: 44px; border: 0; background: transparent; font-size: 22px; }
-.feed-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.feed-wrap[hidden] { display: none; }
-.save { min-height: 48px; padding: 0 14px; border: 2px solid #1e1b16; border-radius: 24px; background: #fff; color: #1e1b16; font-size: 15px; font-weight: 700; white-space: nowrap; }
-.save.on { background: #ffe58a; }
-.saved-item { border-top: 1px solid #eee; padding: 14px 0; }
-.saved-text { white-space: pre-line; font-size: 16px; line-height: 1.45; }
-.saved-actions { display: flex; gap: 10px; margin-top: 10px; }
-.share.small, .report.small { min-height: 44px; min-width: 0; font-size: 15px; padding: 0 18px; }
-.report.small { color: #1e1b16; }
-.panel.saved { position: relative; }
-/* Три кнопки внизу делят ширину поровну и помещаются даже на узком экране (360 px). */
-.bottom > button { flex: 1 1 0; min-width: 0; padding: 0 4px; font-size: 13px; letter-spacing: -0.1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bottom > .share { flex-grow: 1.15; }

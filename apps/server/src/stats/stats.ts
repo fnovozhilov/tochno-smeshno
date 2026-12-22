@@ -38,12 +38,11 @@ export async function computeStats(db: Db, cfg: Config, period: StatsPeriod): Pr
       select coalesce((select sum(u) from daily), 0) as dau_sum,
              (select count(distinct user_id) from events where created_at >= now() - interval '7 days') as wau,
              (select count(distinct user_id) from events where created_at >= ${startTs}) as active`),
-    q<{ views: number; likes: number; dislikes: number; shares: number; saves: number; referrals: number; reports: number; reports_after: number }>(sql`
+    q<{ views: number; likes: number; dislikes: number; shares: number; referrals: number; reports: number; reports_after: number }>(sql`
       select count(*) filter (where type = 'card_view') as views,
              count(*) filter (where type = 'swipe_like') as likes,
              count(*) filter (where type = 'swipe_dislike') as dislikes,
              count(*) filter (where type = 'share_sent') as shares,
-             count(*) filter (where type = 'save_add') as saves,
              count(*) filter (where type = 'referral_open') as referrals,
              count(*) filter (where type = 'report') as reports,
              count(*) filter (where type = 'report' and (payload->>'afterReview')::boolean) as reports_after
@@ -77,10 +76,10 @@ export async function computeStats(db: Db, cfg: Config, period: StatsPeriod): Pr
              count(*) filter (where off and not long and review_status <> 'blocked' and not pending) as hidden_topics,
              count(*) filter (where not long and review_status <> 'blocked' and not pending and not off) as available
       from c`),
-    q<{ label: string; enabled: boolean; items: number; views: number; likes: number; dislikes: number; shares: number; saves: number; reports: number; blocked: number }>(sql`
+    q<{ label: string; enabled: boolean; items: number; views: number; likes: number; dislikes: number; shares: number; reports: number; blocked: number }>(sql`
       select t.label, t.enabled, count(distinct l.content_id) as items,
              coalesce(sum(s.views), 0) as views, coalesce(sum(s.likes), 0) as likes, coalesce(sum(s.dislikes), 0) as dislikes,
-             coalesce(sum(s.shares), 0) as shares, coalesce(sum(s.saves), 0) as saves, coalesce(sum(s.reports), 0) as reports,
+             coalesce(sum(s.shares), 0) as shares, coalesce(sum(s.reports), 0) as reports,
              count(*) filter (where c.review_status = 'blocked') as blocked
       from topic_settings t
       left join (select distinct content_id, label from content_labels where flagged) l on l.label = t.label
@@ -89,11 +88,11 @@ export async function computeStats(db: Db, cfg: Config, period: StatsPeriod): Pr
       group by t.label, t.enabled
       union all
       select '_none', true, count(*), coalesce(sum(s.views), 0), coalesce(sum(s.likes), 0), coalesce(sum(s.dislikes), 0),
-             coalesce(sum(s.shares), 0), coalesce(sum(s.saves), 0), coalesce(sum(s.reports), 0), count(*) filter (where c.review_status = 'blocked')
+             coalesce(sum(s.shares), 0), coalesce(sum(s.reports), 0), count(*) filter (where c.review_status = 'blocked')
       from content_items c join content_stats s on s.content_id = c.id
       where c.moderation_version is not null and not exists (select 1 from content_labels l where l.content_id = c.id and l.flagged)`),
-    q<{ short_id: string; text: string; rating: number; views: number; likes: number; shares: number; saves: number }>(sql`
-      select c.short_id, c.text, s.rating, s.views, s.likes, s.shares, s.saves
+    q<{ short_id: string; text: string; rating: number; views: number; likes: number; shares: number }>(sql`
+      select c.short_id, c.text, s.rating, s.views, s.likes, s.shares
       from content_stats s join content_items c on c.id = s.content_id
       where s.views >= ${cfg.NEW_CONTENT_MAX_VIEWS} and c.review_status <> 'blocked'
       order by s.rating desc limit 10`),
@@ -137,8 +136,6 @@ export async function computeStats(db: Db, cfg: Config, period: StatsPeriod): Pr
       likes: n(e.likes),
       dislikes: n(e.dislikes),
       shares: n(e.shares),
-      saves: n(e.saves),
-      saveRate: ratio(n(e.saves), n(e.views)),
       viewsPerUserDay: ratio(n(e.views), userDays),
       likeRate: ratio(n(e.likes), n(e.likes) + n(e.dislikes)),
       sharesPerUser: ratio(n(e.shares), n(a.active)),
@@ -169,10 +166,9 @@ export async function computeStats(db: Db, cfg: Config, period: StatsPeriod): Pr
       likeRate: ratio(n(t.likes), n(t.likes) + n(t.dislikes)),
       shares: n(t.shares),
       sharesPer100Views: n(t.views) ? (100 * n(t.shares)) / n(t.views) : null,
-      savesPer100Views: n(t.views) ? (100 * n(t.saves)) / n(t.views) : null,
       reports: n(t.reports),
       blocked: n(t.blocked),
     })),
-    top: top.map((r) => ({ shortId: r.short_id, text: r.text, rating: Number(r.rating), views: n(r.views), likes: n(r.likes), shares: n(r.shares), saves: n(r.saves) })),
+    top: top.map((r) => ({ shortId: r.short_id, text: r.text, rating: Number(r.rating), views: n(r.views), likes: n(r.likes), shares: n(r.shares) })),
   };
 }

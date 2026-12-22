@@ -67,8 +67,6 @@ export function Stats({ onClose }: { onClose: () => void }) {
             <Tile label="Пересылок" value={num(s.engagement.shares)} />
             <Tile label="Пересылок на пользователя" value={num(s.engagement.sharesPerUser, 2)} />
             <Tile label="Доля пересылок" value={pct(s.engagement.shareRate)} note="от показов" />
-            <Tile label="Сохранений" value={num(s.engagement.saves)} />
-            <Tile label="Доля сохранений" value={pct(s.engagement.saveRate)} note="от показов" />
           </div>
           <h3>Виральность</h3>
           <div className="tiles">
@@ -106,13 +104,13 @@ export function Stats({ onClose }: { onClose: () => void }) {
           </div>
           <table className="stats-table">
             <caption>Темы (за всё время)</caption>
-            <thead><tr><th>Тема</th><th>Анекдотов</th><th>Показов</th><th>Лайков</th><th>Пересылок на 100 показов</th><th>Сохранений на 100 показов</th><th>Жалоб</th><th>Блок</th></tr></thead>
+            <thead><tr><th>Тема</th><th>Анекдотов</th><th>Показов</th><th>Лайков</th><th>Пересылок на 100 показов</th><th>Жалоб</th><th>Блок</th></tr></thead>
             <tbody>
               {[...s.topics].sort((a, b) => (a.label === '_none' ? 1 : b.label === '_none' ? -1 : b.items - a.items)).map((t) => (
                 <tr key={t.label} className={t.label === '_none' ? 'muted' : ''}>
                   <td>{t.label === '_none' ? 'Без тем' : `${LABEL_NAMES[t.label] ?? t.label}${t.enabled ? '' : ' (выкл.)'}`}</td>
                   <td>{num(t.items)}</td><td>{num(t.views)}</td><td>{pct(t.likeRate)}</td>
-                  <td>{num(t.sharesPer100Views, 2)}</td><td>{num(t.savesPer100Views, 2)}</td><td>{num(t.reports)}</td><td>{num(t.blocked)}</td>
+                  <td>{num(t.sharesPer100Views, 2)}</td><td>{num(t.reports)}</td><td>{num(t.blocked)}</td>
                 </tr>
               ))}
             </tbody>
@@ -125,7 +123,7 @@ export function Stats({ onClose }: { onClose: () => void }) {
               {s.top.map((t) => (
                 <li key={t.shortId}>
                   <div className="top-text">{t.text}</div>
-                  <div className="top-meta">рейтинг {t.rating.toFixed(2)} · показов {t.views} · лайков {t.likes} · пересылок {t.shares} · сохранений {t.saves}</div>
+                  <div className="top-meta">рейтинг {t.rating.toFixed(2)} · показов {t.views} · лайков {t.likes} · пересылок {t.shares}</div>
                 </li>
               ))}
             </ol>

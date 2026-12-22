@@ -31,7 +31,6 @@ const schema = z.object({
   RATING_B: z.coerce.number().default(10),
   RATING_C: z.coerce.number().default(1),
   RATING_D: z.coerce.number().default(2),
-  RATING_E: z.coerce.number().default(5),
   NEW_CONTENT_SHARE: z.coerce.number().min(0).max(1).default(0.15),
   NEW_CONTENT_MAX_VIEWS: z.coerce.number().int().positive().default(20),
   FEED_BATCH_SIZE: z.coerce.number().int().positive().max(100).default(20),

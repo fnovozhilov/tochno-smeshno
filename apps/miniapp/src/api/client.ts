@@ -1,4 +1,4 @@
-import type { FeedResponse, MeResponse, Reaction, FeedPool, FeedMode, SharePrepareResponse, TopicSetting, StatsPeriod, StatsResponse, SavedItem } from '@ts/core';
+import type { FeedResponse, MeResponse, Reaction, FeedPool, FeedMode, SharePrepareResponse, TopicSetting, StatsPeriod, StatsResponse } from '@ts/core';
 import { platform } from '../platform';
 
 export class ApiError extends Error {
@@ -37,9 +37,6 @@ export const api = {
   react: (contentId: string, reaction: Reaction, msOnCard: number, pool: FeedPool, mode: FeedMode) =>
     fireAndForget('/api/feed/react', { contentId, reaction, msOnCard, pool, mode }),
   report: (contentId: string, pool: FeedPool, mode: FeedMode) => fireAndForget('/api/feed/report', { contentId, pool, mode }),
-  saved: () => request<SavedItem[]>('/api/saved'),
-  setSaved: (contentId: string, saved: boolean, from: 'feed' | 'saved') =>
-    request<{ ok: boolean }>('/api/saved', { method: 'POST', body: JSON.stringify({ contentId, saved, from }) }),
   topics: () => request<TopicSetting[]>('/api/admin/topics'),
   stats: (period: StatsPeriod) => request<StatsResponse>(`/api/admin/stats?period=${period}`),
   setTopic: (label: string, enabled: boolean) => request<{ ok: boolean }>('/api/admin/topics', { method: 'POST', body: JSON.stringify({ label, enabled }) }),

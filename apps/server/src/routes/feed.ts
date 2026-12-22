@@ -11,12 +11,12 @@ import { isStaff, staffRole } from '../users.js';
 import { sql } from 'drizzle-orm';
 
 const uuid = z.string().uuid();
-const pool = z.enum(['new', 'top', 'rest', 'shared', 'reports', 'recheck', 'saved']).optional();
+const pool = z.enum(['new', 'top', 'rest', 'shared', 'reports', 'recheck']).optional();
 const mode = z.enum(['normal', 'recheck']).default('normal');
 
 export async function feedRoutes(app: FastifyInstance, opts: { config: Config; db: Db; strategy: FeedStrategy }) {
   const { config, db, strategy } = opts;
-  const params: RatingParams = { a: config.RATING_A, b: config.RATING_B, c: config.RATING_C, d: config.RATING_D, e: config.RATING_E };
+  const params: RatingParams = { a: config.RATING_A, b: config.RATING_B, c: config.RATING_C, d: config.RATING_D };
 
   /**
    * Следующая пачка. exclude — анекдоты, которые уже лежат в очереди у клиента.
@@ -104,7 +104,7 @@ export async function feedRoutes(app: FastifyInstance, opts: { config: Config; d
       if (role) {
         const blocked = await blockContent(tx, u.id, b.contentId);
         if (blocked) {
-          await logEvent(tx, { userId: u.id, sessionId, type: 'admin_block', contentId: b.contentId, payload: { role, mode: b.mode, pool: b.pool, reports: blocked.reports, unsaved: blocked.unsaved, labels: blocked.labels ?? [] } });
+          await logEvent(tx, { userId: u.id, sessionId, type: 'admin_block', contentId: b.contentId, payload: { role, mode: b.mode, pool: b.pool, reports: blocked.reports, labels: blocked.labels ?? [] } });
         }
         return;
       }

@@ -5,14 +5,13 @@ import { platform } from './platform';
 import { Feed } from './feed/Feed';
 import { Topics } from './admin/Topics';
 import { Stats } from './admin/Stats';
-import { Saved } from './saved/Saved';
 
 type State = { kind: 'loading' } | { kind: 'ok'; me: MeResponse } | { kind: 'outside' } | { kind: 'error'; text: string };
 
 export function App() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [mode, setMode] = useState<FeedMode>('normal');
-  const [panel, setPanel] = useState<'topics' | 'stats' | 'saved' | null>(null);
+  const [panel, setPanel] = useState<'topics' | 'stats' | null>(null);
 
   useEffect(() => {
     platform.ready();
@@ -32,19 +31,12 @@ export function App() {
       <header className="topbar">
         <span className="logo">Точно смешно</span>
         {me && me.env !== 'production' && <span className="env">{me.env}</span>}
-        <span className="top-right">
         {isAdmin && (
           <span className="admin-links">
             <button className="link" onClick={() => setPanel(panel === 'stats' ? null : 'stats')}>Статистика</button>
             <button className="link" onClick={() => setPanel(panel === 'topics' ? null : 'topics')}>Темы</button>
           </span>
         )}
-        {me && (
-          <button className="icon-btn" onClick={() => setPanel(panel === 'saved' ? null : 'saved')} aria-label="Сохранённые анекдоты">
-            ⭐
-          </button>
-        )}
-        </span>
       </header>
       {isStaff && !panel && (
         <div className="modes" role="tablist" aria-label="Режим ленты">
@@ -61,13 +53,9 @@ export function App() {
       {state.kind === 'error' && <p className="center error">{state.text}</p>}
       {me && panel === 'topics' && <Topics onClose={() => setPanel(null)} />}
       {me && panel === 'stats' && <Stats onClose={() => setPanel(null)} />}
-      {me && panel === 'saved' && <Saved onBack={() => setPanel(null)} />}
-      {me && (
-        // Лента не размонтируется при открытии экранов — «Назад» возвращает на то же место.
-        // key: при смене режима лента начинается заново.
-        <div className="feed-wrap" hidden={!!panel}>
+      {me && !panel && (
+        // key: при смене режима лента начинается заново
         <Feed key={mode} prefetchAt={me.config.feedPrefetchAt} first={mode === 'normal' ? me.sharedCard : null} mode={mode} staff={isStaff} />
-        </div>
       )}
     </main>
   );

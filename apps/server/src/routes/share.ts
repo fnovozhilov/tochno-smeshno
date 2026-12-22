@@ -21,7 +21,7 @@ const uuid = z.string().uuid();
  */
 export async function shareRoutes(app: FastifyInstance, opts: { config: Config; db: Db; botApi: Api }) {
   const { config, db, botApi } = opts;
-  const params: RatingParams = { a: config.RATING_A, b: config.RATING_B, c: config.RATING_C, d: config.RATING_D, e: config.RATING_E };
+  const params: RatingParams = { a: config.RATING_A, b: config.RATING_B, c: config.RATING_C, d: config.RATING_D };
   const cache = createImageCache();
   const appLink = (startParam: string) => `https://t.me/${config.BOT_USERNAME}/${config.MINIAPP_SHORT_NAME}?startapp=${startParam}`;
 
@@ -98,8 +98,8 @@ export async function shareRoutes(app: FastifyInstance, opts: { config: Config; 
       const contentId = upd[0]?.content_id;
       if (!contentId) return;
       if (b.sent === true) {
-        const [s] = await tx.execute<{ views: number; likes: number; shares: number; saves: number }>(sql`
-          update content_stats set shares = shares + 1 where content_id = ${contentId} returning views, likes, shares, saves`);
+        const [s] = await tx.execute<{ views: number; likes: number; shares: number }>(sql`
+          update content_stats set shares = shares + 1 where content_id = ${contentId} returning views, likes, shares`);
         if (s) await tx.execute(sql`update content_stats set rating = ${computeRating(s, params)}, updated_at = now() where content_id = ${contentId}`);
         await tx.execute(sql`
           insert into user_content_views (user_id, content_id, shared) values (${u.id}, ${contentId}, true)
