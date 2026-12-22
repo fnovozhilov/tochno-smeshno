@@ -66,11 +66,16 @@ export async function markChecked(tx: Tx, userId: string, contentId: string): Pr
 
 /** «Запрещенка!» админа/модератора: блокировка навсегда. Возвращает число жалоб и метки на момент блокировки. */
 export async function blockContent(tx: Tx, userId: string, contentId: string) {
-  const r = await tx.execute<{ reports: number; labels: string[] | null }>(sql`
+  const r = await tx.execute<{ reports: number; unsaved: number; labels: string[] | null }>(sql`
     with upd as (
       update content_items set review_status = 'blocked', reviewed_by = ${userId}, reviewed_at = now()
       where id = ${contentId} and review_status <> 'blocked' returning id)
+    , unsaved as (
+      -- Заблокированный анекдот исчезает из сохранённых у всех (ТЗ, раздел 4.4а).
+      delete from favorites where content_id in (select id from upd) returning content_id)
+    , zero as (update content_stats set saves = 0 where content_id in (select id from upd) returning content_id)
     select (select count(*)::int from reports where content_id = ${contentId}) as reports,
+           (select count(*)::int from unsaved) as unsaved,
            (select array_agg(distinct label) from content_labels where content_id = ${contentId} and flagged) as labels
     from upd`);
   return r[0] ?? null;

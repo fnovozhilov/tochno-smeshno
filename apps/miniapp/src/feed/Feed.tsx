@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ContentCard, FeedMode, Reaction } from '@ts/core';
 import { shareCard } from './share';
+import { api } from '../api/client';
 import { useFeed } from './useFeed';
 import { SwipeCard, type SwipeCardHandle } from './SwipeCard';
 
@@ -9,6 +10,8 @@ export function Feed({ prefetchAt, first, mode = 'normal', staff = false }: { pr
   const { queue, status, react, report, retry } = useFeed(prefetchAt, first, mode);
   const [sharing, setSharing] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  // Анекдоты, сохранённые в этой сессии ленты (кнопка меняется на «Сохранено»).
+  const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const topRef = useRef<SwipeCardHandle>(null);
 
   // Стрелки клавиатуры — для проверки в браузере на компьютере.
@@ -52,6 +55,28 @@ export function Feed({ prefetchAt, first, mode = 'normal', staff = false }: { pr
       setTimeout(() => setToast(null), 1800);
     });
   };
+  const onSave = async () => {
+    const id = top.id;
+    const next = !savedIds.has(id);
+    setSavedIds((s) => {
+      const n = new Set(s);
+      if (next) n.add(id);
+      else n.delete(id);
+      return n;
+    });
+    try {
+      await api.setSaved(id, next, 'feed');
+    } catch {
+      setSavedIds((s) => {
+        const n = new Set(s);
+        if (next) n.delete(id);
+        else n.add(id);
+        return n;
+      });
+      setToast('Не получилось сохранить');
+      setTimeout(() => setToast(null), 1800);
+    }
+  };
   const onShare = async () => {
     if (sharing) return;
     setSharing(true);
@@ -75,6 +100,9 @@ export function Feed({ prefetchAt, first, mode = 'normal', staff = false }: { pr
         </button>
         <button className="share" onClick={onShare} disabled={sharing} aria-label="Поделиться анекдотом">
           {sharing ? '…' : 'Поделиться'}
+        </button>
+        <button className={`save${savedIds.has(top.id) ? ' on' : ''}`} onClick={onSave} aria-pressed={savedIds.has(top.id)}>
+          {savedIds.has(top.id) ? '⭐ Сохранено' : '⭐ Сохранить'}
         </button>
       </div>
       <p className="hint">← не смешно · смешно →</p>
