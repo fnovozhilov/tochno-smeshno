@@ -39,6 +39,8 @@ const schema = z.object({
   MAX_TEXT_LENGTH: z.coerce.number().int().positive().default(1000),
   /** Версия оформления картинки «Поделиться»: при смене дизайна увеличить — картинки перерисуются. */
   SHARE_CARD_DESIGN_VERSION: z.coerce.number().int().positive().default(1),
+  /** Часовой пояс для границ дней в статистике. */
+  STATS_TIMEZONE: z.string().default('Europe/Minsk'),
   /** Сколько секунд initData считается свежей. */
   INIT_DATA_MAX_AGE_SEC: z.coerce.number().default(24 * 60 * 60),
 });

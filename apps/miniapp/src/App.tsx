@@ -4,13 +4,14 @@ import { api, ApiError } from './api/client';
 import { platform } from './platform';
 import { Feed } from './feed/Feed';
 import { Topics } from './admin/Topics';
+import { Stats } from './admin/Stats';
 
 type State = { kind: 'loading' } | { kind: 'ok'; me: MeResponse } | { kind: 'outside' } | { kind: 'error'; text: string };
 
 export function App() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [mode, setMode] = useState<FeedMode>('normal');
-  const [panel, setPanel] = useState<'topics' | null>(null);
+  const [panel, setPanel] = useState<'topics' | 'stats' | null>(null);
 
   useEffect(() => {
     platform.ready();
@@ -31,12 +32,13 @@ export function App() {
         <span className="logo">Точно смешно</span>
         {me && me.env !== 'production' && <span className="env">{me.env}</span>}
         {isAdmin && (
-          <button className="link" onClick={() => setPanel(panel ? null : 'topics')}>
-            Темы
-          </button>
+          <span className="admin-links">
+            <button className="link" onClick={() => setPanel(panel === 'stats' ? null : 'stats')}>Статистика</button>
+            <button className="link" onClick={() => setPanel(panel === 'topics' ? null : 'topics')}>Темы</button>
+          </span>
         )}
       </header>
-      {isStaff && (
+      {isStaff && !panel && (
         <div className="modes" role="tablist" aria-label="Режим ленты">
           <button role="tab" aria-selected={mode === 'normal'} className={mode === 'normal' ? 'on' : ''} onClick={() => setMode('normal')}>
             Лента
@@ -50,6 +52,7 @@ export function App() {
       {state.kind === 'outside' && <p className="center">Откройте приложение через бота в Telegram.</p>}
       {state.kind === 'error' && <p className="center error">{state.text}</p>}
       {me && panel === 'topics' && <Topics onClose={() => setPanel(null)} />}
+      {me && panel === 'stats' && <Stats onClose={() => setPanel(null)} />}
       {me && !panel && (
         // key: при смене режима лента начинается заново
         <Feed key={mode} prefetchAt={me.config.feedPrefetchAt} first={mode === 'normal' ? me.sharedCard : null} mode={mode} staff={isStaff} />

@@ -98,3 +98,44 @@ export interface SharePrepareResponse {
   /** Запасной вариант для старых версий Telegram: отправка ссылки с текстом. */
   fallbackUrl: string;
 }
+
+export type StatsPeriod = 'today' | '7d' | '30d';
+
+/** Экран статистики админа (ТЗ, раздел 4.7; приложение, лист «Метрики»). Доли — от 0 до 1, null — не из чего считать. */
+export interface StatsResponse {
+  period: StatsPeriod;
+  /** Начало периода (полночь по STATS_TIMEZONE). */
+  from: string;
+  timezone: string;
+  users: { total: number; new: number; newViaLink: number };
+  activity: {
+    dau: number | null;
+    wau: number;
+    activeInPeriod: number;
+    d1: { rate: number | null; cohort: number };
+    d7: { rate: number | null; cohort: number };
+  };
+  engagement: {
+    views: number;
+    likes: number;
+    dislikes: number;
+    shares: number;
+    viewsPerUserDay: number | null;
+    likeRate: number | null;
+    sharesPerUser: number | null;
+    shareRate: number | null;
+  };
+  virality: { referralOpens: number; kFactor: number | null };
+  moderation: {
+    reports: number;
+    reportsAfterReview: number;
+    queueNow: number;
+    reviewedShare: number | null;
+    blocked: number;
+    recheck: { label: string; returned: number; blocked: number }[];
+  };
+  base: { total: number; available: number; long: number; hiddenTopics: number; blocked: number; pendingModeration: number };
+  /** По темам — за всё время. */
+  topics: { label: string; enabled: boolean; items: number; views: number; likeRate: number | null; shares: number; sharesPer100Views: number | null; reports: number; blocked: number }[];
+  top: { shortId: string; text: string; rating: number; views: number; likes: number; shares: number }[];
+}

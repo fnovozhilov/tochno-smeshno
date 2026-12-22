@@ -1,14 +1,16 @@
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import type { TopicSetting } from '@ts/core';
+import type { StatsResponse, TopicSetting } from '@ts/core';
 import type { Db } from '../db/client.js';
+import type { Config } from '../config.js';
+import { computeStats } from '../stats/stats.js';
 import { isAdmin } from '../users.js';
 import { logEvent, sessionIdFrom } from '../feed/events.js';
 
-/** Админка: переключатели тем (только админ). Статистика — этап 7. */
-export async function adminRoutes(app: FastifyInstance, opts: { db: Db }) {
-  const { db } = opts;
+/** Админка (только админ): переключатели тем и статистика. */
+export async function adminRoutes(app: FastifyInstance, opts: { db: Db; config: Config }) {
+  const { db, config } = opts;
 
   app.addHook('preHandler', async (req, reply) => {
     if (req.url.startsWith('/api/admin/') && !isAdmin(req.currentUser)) return reply.code(403).send({ error: 'forbidden' });
@@ -32,5 +34,11 @@ export async function adminRoutes(app: FastifyInstance, opts: { db: Db }) {
     if (!r.length) return reply.code(404).send({ error: 'not_found' });
     await logEvent(db, { userId: u.id, sessionId: sessionIdFrom(req.headers['x-session-id']), type: 'admin_topic_toggle', payload: { label: b.label, enabled: b.enabled } });
     return { ok: true };
+  });
+
+  app.get('/api/admin/stats', async (req, reply): Promise<StatsResponse> => {
+    const q = z.object({ period: z.enum(['today', '7d', '30d']).default('today') }).parse(req.query);
+    await logEvent(db, { userId: req.currentUser.id, sessionId: sessionIdFrom(req.headers['x-session-id']), type: 'admin_stats_open', payload: { period: q.period } });
+    return computeStats(db, config, q.period);
   });
 }

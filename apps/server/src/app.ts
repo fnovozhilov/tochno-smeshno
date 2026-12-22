@@ -35,7 +35,7 @@ export async function buildApp(config: Config, db: Db) {
   await app.register(meRoutes, { config, db });
   await app.register(feedRoutes, { config, db, strategy: createRatingStrategy(db, config) });
 
-  await app.register(adminRoutes, { db });
+  await app.register(adminRoutes, { db, config });
   const bot = createBot(config);
   await app.register(shareRoutes, { config, db, botApi: bot.api });
   if (config.botMode === 'webhook') {
