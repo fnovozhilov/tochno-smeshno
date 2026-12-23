@@ -12,8 +12,8 @@ export interface SwipeCardHandle {
 }
 
 /** Верхняя карточка: тянется по горизонтали, вертикально текст прокручивается. */
-export const SwipeCard = forwardRef<SwipeCardHandle, { card: ContentCard; onSwiped: (r: Reaction) => void }>(function SwipeCard(
-  { card, onSwiped },
+export const SwipeCard = forwardRef<SwipeCardHandle, { card: ContentCard; onSwiped: (r: Reaction) => void; draggable?: boolean }>(function SwipeCard(
+  { card, onSwiped, draggable = true },
   ref,
 ) {
   const x = useMotionValue(0);
@@ -38,7 +38,7 @@ export const SwipeCard = forwardRef<SwipeCardHandle, { card: ContentCard; onSwip
   };
 
   return (
-    <motion.article className="card top" style={{ x, y, rotate }} drag="x" dragElastic={0.9} dragMomentum={false} onDragEnd={onDragEnd}>
+    <motion.article className={`card top${draggable ? '' : ' fixed'}`} style={{ x, y, rotate }} drag={draggable ? 'x' : false} dragElastic={0.9} dragMomentum={false} onDragEnd={onDragEnd}>
       <motion.span className="stamp like" style={{ opacity: likeOpacity }}>Смешно</motion.span>
       <motion.span className="stamp nope" style={{ opacity: nopeOpacity }}>Не смешно</motion.span>
       {card.staff?.reports !== undefined && <div className="badge reports">Жалоба клиента · {card.staff.reports}</div>}

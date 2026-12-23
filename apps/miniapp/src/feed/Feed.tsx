@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ContentCard, FeedMode, Reaction } from '@ts/core';
+import type { ContentCard, FeedMode, Reaction, SwipeMode } from '@ts/core';
 import { shareCard } from './share';
 import { api } from '../api/client';
 import { useFeed } from './useFeed';
 import { SwipeCard, type SwipeCardHandle } from './SwipeCard';
 
 /** Экран ленты. Оформление временное: дизайн утверждается на этапе 8. */
-export function Feed({ prefetchAt, first, mode = 'normal', staff = false }: { prefetchAt: number; first: ContentCard | null; mode?: FeedMode; staff?: boolean }) {
+export function Feed({ prefetchAt, first, mode = 'normal', staff = false, swipeMode = 'swipe' }: { prefetchAt: number; first: ContentCard | null; mode?: FeedMode; staff?: boolean; swipeMode?: SwipeMode }) {
+  const buttons = swipeMode === 'buttons';
   const { queue, status, react, report, retry } = useFeed(prefetchAt, first, mode);
   const [sharing, setSharing] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -87,25 +88,35 @@ export function Feed({ prefetchAt, first, mode = 'normal', staff = false }: { pr
     if (r === 'sent' || r === 'error') setTimeout(() => setToast(null), 2000);
   };
   return (
-    <div className="stack">
+    <div className={`stack${buttons ? ' with-arrows' : ''}`}>
       {next && (
         <article className="card under" key={next.id}>
           <div className="card-text">{next.text}</div>
         </article>
       )}
-      <SwipeCard key={top.id} ref={topRef} card={top} onSwiped={onSwiped} />
+      <SwipeCard key={top.id} ref={topRef} card={top} onSwiped={onSwiped} draggable={!buttons} />
+      {buttons && (
+        <div className="arrows">
+          <button className="arrow nope" onClick={() => topRef.current?.fling('dislike')} aria-label="Не смешно">
+            ← Не смешно
+          </button>
+          <button className="arrow like" onClick={() => topRef.current?.fling('like')} aria-label="Смешно">
+            Смешно →
+          </button>
+        </div>
+      )}
       <div className="bottom">
         <button className="report" onClick={onReport} aria-label={staff ? 'Запрещенка: заблокировать анекдот' : 'Запрещенка: пожаловаться на анекдот'}>
-          Запрещенка!
+          ⛔️ Запрещенка!
         </button>
         <button className="share" onClick={onShare} disabled={sharing} aria-label="Поделиться анекдотом">
-          {sharing ? '…' : 'Поделиться'}
+          {sharing ? '…' : '✉️ Поделиться'}
         </button>
         <button className={`save${savedIds.has(top.id) ? ' on' : ''}`} onClick={onSave} aria-pressed={savedIds.has(top.id)}>
           {savedIds.has(top.id) ? '⭐ Сохранено' : '⭐ Сохранить'}
         </button>
       </div>
-      <p className="hint">← не смешно · смешно →</p>
+      {!buttons && <p className="hint">← не смешно · смешно →</p>}
       {toast && <div className="toast">{toast}</div>}
     </div>
   );

@@ -15,8 +15,11 @@ export async function handleReferral(
 ): Promise<ContentCard | null> {
   const p = decodeStartParam(u.startParam);
   if (!p) return null;
-  const rows = await db.execute<{ id: string; short_id: string; text: string; blocked: boolean }>(sql`
-    select id, short_id, text, review_status = 'blocked' as blocked from content_items where short_id = ${p.shortId}`);
+  // «Пригласить друга» — без анекдота; «Поделиться» — с анекдотом, который получатель увидит первым.
+  const rows = p.kind === 'share'
+    ? await db.execute<{ id: string; short_id: string; text: string; blocked: boolean }>(sql`
+        select id, short_id, text, review_status = 'blocked' as blocked from content_items where short_id = ${p.shortId}`)
+    : [];
   const item = rows[0];
   const inviter = p.inviterUserId !== u.id
     ? (await db.execute<{ id: string }>(sql`select id from users where id = ${p.inviterUserId}`))[0]?.id ?? null
@@ -35,7 +38,7 @@ export async function handleReferral(
     sessionId,
     type: 'referral_open',
     contentId: item?.id ?? null,
-    payload: { inviterUserId: inviter, isNewUser: u.isNewUser },
+    payload: { kind: p.kind, inviterUserId: inviter, isNewUser: u.isNewUser },
   });
   if (!item || item.blocked) return null;
   return { id: item.id, shortId: item.short_id, type: 'joke', text: item.text, pool: 'shared' };

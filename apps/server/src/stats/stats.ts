@@ -38,13 +38,14 @@ export async function computeStats(db: Db, cfg: Config, period: StatsPeriod): Pr
       select coalesce((select sum(u) from daily), 0) as dau_sum,
              (select count(distinct user_id) from events where created_at >= now() - interval '7 days') as wau,
              (select count(distinct user_id) from events where created_at >= ${startTs}) as active`),
-    q<{ views: number; likes: number; dislikes: number; shares: number; saves: number; referrals: number; reports: number; reports_after: number }>(sql`
+    q<{ views: number; likes: number; dislikes: number; shares: number; saves: number; referrals: number; invites: number; reports: number; reports_after: number }>(sql`
       select count(*) filter (where type = 'card_view') as views,
              count(*) filter (where type = 'swipe_like') as likes,
              count(*) filter (where type = 'swipe_dislike') as dislikes,
              count(*) filter (where type = 'share_sent') as shares,
              count(*) filter (where type = 'save_add') as saves,
              count(*) filter (where type = 'referral_open') as referrals,
+             count(*) filter (where type = 'invite_sent') as invites,
              count(*) filter (where type = 'report') as reports,
              count(*) filter (where type = 'report' and (payload->>'afterReview')::boolean) as reports_after
       from events where created_at >= ${startTs}`),
@@ -144,7 +145,7 @@ export async function computeStats(db: Db, cfg: Config, period: StatsPeriod): Pr
       sharesPerUser: ratio(n(e.shares), n(a.active)),
       shareRate: ratio(n(e.shares), n(e.views)),
     },
-    virality: { referralOpens: n(e.referrals), kFactor: ratio(n(u.via), n(a.active)) },
+    virality: { referralOpens: n(e.referrals), invitesSent: n(e.invites), kFactor: ratio(n(u.via), n(a.active)) },
     moderation: {
       reports: n(e.reports),
       reportsAfterReview: n(e.reports_after),

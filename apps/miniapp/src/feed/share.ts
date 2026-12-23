@@ -24,3 +24,23 @@ export async function shareCard(card: ContentCard): Promise<'sent' | 'cancelled'
   platform.openLink(prep.fallbackUrl);
   return 'fallback';
 }
+
+/** «Пригласить друга»: сообщение с картинкой-приглашением и кнопкой «Открыть». */
+export async function inviteFriend(): Promise<'sent' | 'cancelled' | 'fallback' | 'error'> {
+  let prep;
+  try {
+    prep = await api.invitePrepare();
+  } catch {
+    return 'error';
+  }
+  if (prep.preparedMessageId) {
+    const sent = await platform.shareMessage(prep.preparedMessageId);
+    if (sent !== null) {
+      api.inviteResult(sent);
+      return sent ? 'sent' : 'cancelled';
+    }
+  }
+  api.inviteResult(null);
+  platform.openLink(prep.fallbackUrl);
+  return 'fallback';
+}

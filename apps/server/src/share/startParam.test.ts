@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { encodeStartParam, decodeStartParam } from './startParam.js';
+import { encodeStartParam, encodeInviteParam, decodeStartParam } from './startParam.js';
 import { fontSizeFor } from './render.js';
 
 describe('startapp', () => {
@@ -7,7 +7,12 @@ describe('startapp', () => {
     const p = encodeStartParam('aB3dE5gH', '3be348be-7924-48b3-a125-2d8f452af3ba');
     expect(p).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
     expect(p.length).toBe(32);
-    expect(decodeStartParam(p)).toEqual({ shortId: 'aB3dE5gH', inviterUserId: '3be348be-7924-48b3-a125-2d8f452af3ba' });
+    expect(decodeStartParam(p)).toEqual({ kind: 'share', shortId: 'aB3dE5gH', inviterUserId: '3be348be-7924-48b3-a125-2d8f452af3ba' });
+  });
+  it('приглашение без анекдота', () => {
+    const p = encodeInviteParam('3be348be-7924-48b3-a125-2d8f452af3ba');
+    expect(p).toMatch(/^i[A-Za-z0-9_-]{22}$/);
+    expect(decodeStartParam(p)).toEqual({ kind: 'invite', inviterUserId: '3be348be-7924-48b3-a125-2d8f452af3ba' });
   });
   it('мусор не принимает', () => {
     expect(decodeStartParam('hello')).toBeNull();

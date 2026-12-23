@@ -13,6 +13,7 @@ import { createRatingStrategy } from './feed/strategy.js';
 import { shareRoutes } from './routes/share.js';
 import { adminRoutes } from './routes/admin.js';
 import { savedRoutes } from './routes/saved.js';
+import { settingsRoutes } from './routes/settings.js';
 import { createBot, webhookSecret } from './bot/bot.js';
 
 function findMiniappDist(): string | null {
@@ -38,6 +39,7 @@ export async function buildApp(config: Config, db: Db) {
 
   await app.register(adminRoutes, { db, config });
   await app.register(savedRoutes, { config, db });
+  await app.register(settingsRoutes, { db });
   const bot = createBot(config);
   await app.register(shareRoutes, { config, db, botApi: bot.api });
   if (config.botMode === 'webhook') {

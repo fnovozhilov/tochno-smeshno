@@ -4,6 +4,7 @@ import type { Config } from '../config.js';
 import type { Db } from '../db/client.js';
 import { logEvent, startSession } from '../feed/events.js';
 import { handleReferral } from '../share/referral.js';
+import { readSettings } from './settings.js';
 
 /** Вызывается при каждом открытии Mini App: начинает сессию и пишет app_open. */
 export async function meRoutes(app: FastifyInstance, opts: { config: Config; db: Db }) {
@@ -21,6 +22,7 @@ export async function meRoutes(app: FastifyInstance, opts: { config: Config; db:
       sessionId,
       config: { feedPrefetchAt: opts.config.FEED_PREFETCH_AT },
       sharedCard: await handleReferral(opts.db, u, sessionId),
+      settings: await readSettings(opts.db, u.id),
     };
   });
 }

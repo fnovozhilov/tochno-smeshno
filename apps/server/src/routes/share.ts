@@ -2,13 +2,13 @@ import type { FastifyInstance } from 'fastify';
 import type { Api } from 'grammy';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import type { RatingParams, SharePrepareResponse } from '@ts/core';
+import type { InvitePrepareResponse, RatingParams, SharePrepareResponse } from '@ts/core';
 import { computeRating } from '@ts/core';
 import type { Config } from '../config.js';
 import type { Db } from '../db/client.js';
 import { logEvent, sessionIdFrom } from '../feed/events.js';
-import { encodeStartParam } from '../share/startParam.js';
-import { CARD_H, CARD_W, createImageCache, renderShareCard } from '../share/render.js';
+import { encodeInviteParam, encodeStartParam } from '../share/startParam.js';
+import { CARD_H, CARD_W, createImageCache, renderInviteCard, renderShareCard } from '../share/render.js';
 
 const uuid = z.string().uuid();
 
@@ -40,6 +40,51 @@ export async function shareRoutes(app: FastifyInstance, opts: { config: Config; 
       cache.set(key, img);
     }
     return reply.header('Content-Type', 'image/jpeg').header('Cache-Control', 'public, max-age=604800, immutable').send(img);
+  });
+
+  // Картинка приглашения (публичная, её скачивает Telegram).
+  app.get('/share/invite-v:v.jpg', async (_req, reply) => {
+    const key = `invite:${config.SHARE_CARD_DESIGN_VERSION}`;
+    let img = cache.get(key);
+    if (!img) {
+      img = await renderInviteCard(config.BOT_USERNAME);
+      cache.set(key, img);
+    }
+    return reply.header('Content-Type', 'image/jpeg').header('Cache-Control', 'public, max-age=604800, immutable').send(img);
+  });
+
+  /** «Пригласить друга»: сообщение с картинкой-приглашением и кнопкой «Открыть» (ссылка i<пригласивший>). */
+  app.post('/api/invite/prepare', async (req): Promise<InvitePrepareResponse> => {
+    const u = req.currentUser;
+    const sessionId = sessionIdFrom(req.headers['x-session-id']);
+    const link = appLink(encodeInviteParam(u.id));
+    const text = 'Анекдоты, которые смешны именно тебе. Листай: вправо — смешно, влево — нет.';
+    const fallbackUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+    await logEvent(db, { userId: u.id, sessionId, type: 'invite_click' });
+    if (!config.publicUrl) return { preparedMessageId: null, fallbackUrl };
+    try {
+      const photoUrl = `${config.publicUrl}/share/invite-v${config.SHARE_CARD_DESIGN_VERSION}.jpg`;
+      const prepared = await botApi.savePreparedInlineMessage(
+        Number(u.telegramId),
+        {
+          type: 'photo', id: `invite-${Date.now()}`, photo_url: photoUrl, thumbnail_url: photoUrl, photo_width: 1080, photo_height: 1080,
+          caption: text, reply_markup: { inline_keyboard: [[{ text: 'Открыть «Точно смешно»', url: link }]] },
+        },
+        { allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true, allow_bot_chats: false },
+      );
+      return { preparedMessageId: prepared.id, fallbackUrl };
+    } catch (e) {
+      req.log.error({ err: String(e) }, 'savePreparedInlineMessage (invite) failed');
+      await logEvent(db, { userId: u.id, sessionId, type: 'invite_error', payload: { error: String(e).slice(0, 300) } });
+      return { preparedMessageId: null, fallbackUrl };
+    }
+  });
+
+  app.post('/api/invite/result', async (req) => {
+    const b = z.object({ sent: z.boolean().nullable() }).parse(req.body);
+    const type = b.sent === true ? 'invite_sent' : b.sent === false ? 'invite_cancel' : 'invite_fallback';
+    await logEvent(db, { userId: req.currentUser.id, sessionId: sessionIdFrom(req.headers['x-session-id']), type });
+    return { ok: true };
   });
 
   app.post('/api/share/prepare', async (req, reply): Promise<SharePrepareResponse | void> => {

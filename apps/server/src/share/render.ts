@@ -104,3 +104,16 @@ export function createImageCache(max = 300) {
     },
   };
 }
+
+/** Картинка приглашения («Пригласить друга»): логотип, название и одна строка о приложении. */
+export async function renderInviteCard(botUsername: string): Promise<Buffer> {
+  const W = 1080, H = 1080;
+  const tree = h('div', { width: W, height: H, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#7CE0C3', padding: 80, fontFamily: 'Inter', color: '#1E1B16' }, [
+    h('img', { width: 420, height: 420 }, undefined, { src: LOGO, width: 420, height: 420 }),
+    h('div', { fontSize: 104, fontWeight: 700, marginTop: 48 }, 'Точно смешно'),
+    h('div', { fontSize: 46, marginTop: 20, textAlign: 'center', display: 'flex' }, 'Анекдоты, которые смешны именно тебе'),
+    h('div', { fontSize: 36, marginTop: 36, opacity: 0.75 }, `@${botUsername}`),
+  ]);
+  const svg = await satori(tree as never, { width: W, height: H, fonts: loadFonts() });
+  return sharp(Buffer.from(svg)).jpeg({ quality: 86, mozjpeg: true }).toBuffer();
+}

@@ -19,6 +19,7 @@ export interface MeResponse {
   config: ClientConfig;
   /** Открыто по ссылке «Поделиться» — этот анекдот показать первым. */
   sharedCard: ContentCard | null;
+  settings: UserSettings;
 }
 
 /** Анекдот в ленте. */
@@ -127,7 +128,7 @@ export interface StatsResponse {
     sharesPerUser: number | null;
     shareRate: number | null;
   };
-  virality: { referralOpens: number; kFactor: number | null };
+  virality: { referralOpens: number; invitesSent: number; kFactor: number | null };
   moderation: {
     reports: number;
     reportsAfterReview: number;
@@ -146,4 +147,17 @@ export interface StatsResponse {
 export interface SavedItem {
   card: ContentCard;
   savedAt: string;
+}
+
+export interface InvitePrepareResponse {
+  preparedMessageId: string | null;
+  fallbackUrl: string;
+}
+
+export type SwipeMode = 'swipe' | 'buttons';
+
+/** Настройки пользователя. */
+export interface UserSettings {
+  /** swipe — свайпы, buttons — стрелки «Не смешно» / «Смешно». Работает только один режим. */
+  swipeMode: SwipeMode;
 }

@@ -73,5 +73,27 @@ body { margin: 0; font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-se
 .report.small { color: #1e1b16; }
 .panel.saved { position: relative; }
 /* Три кнопки внизу делят ширину поровну и помещаются даже на узком экране (360 px). */
-.bottom > button { flex: 1 1 0; min-width: 0; padding: 0 4px; font-size: 13px; letter-spacing: -0.1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bottom > .share { flex-grow: 1.15; }
+.bottom > button { flex: 1 1 auto; min-width: 0; padding: 0 7px; font-size: 12.5px; letter-spacing: -0.1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bottom > .share { flex-grow: 1; }
+.card.top.fixed { cursor: default; }
+.stack.with-arrows .card { inset: 0 0 150px; }
+.arrows { position: absolute; left: 0; right: 0; bottom: 84px; display: flex; gap: 10px; }
+.arrow { flex: 1; min-height: 52px; border: 0; border-radius: 26px; color: #fff; font-size: 17px; font-weight: 800; }
+.arrow.nope { background: #d93b1f; }
+.arrow.like { background: #0e8a5f; }
+.stack.with-arrows .bottom { bottom: 16px; }
+.choice { display: flex; flex-direction: column; gap: 8px; }
+.choice label { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 2px solid #e6e2d9; border-radius: 14px; min-height: 56px; }
+.choice label.on { border-color: #1e1b16; background: #f3f7f5; }
+.choice input { width: 22px; height: 22px; margin-top: 2px; }
+.choice span { display: flex; flex-direction: column; }
+.choice small { color: #555; }
+.admin-menu { display: flex; gap: 10px; }
+.toast.top { top: 64px; bottom: auto; }
+.top-right { display: flex; align-items: center; gap: 0; }
+.icon-btn { min-width: 44px; min-height: 44px; border: 0; background: transparent; font-size: 21px; padding: 0; }
+.card.top { -webkit-user-select: none; user-select: none; }
+@media (max-width: 370px) {
+  .bottom { gap: 4px; }
+  .bottom > button { font-size: 11.5px; padding: 0 5px; letter-spacing: -0.2px; }
+}
