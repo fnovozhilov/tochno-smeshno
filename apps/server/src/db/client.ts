@@ -22,7 +22,7 @@ export function createDb(url: string, max = 10) {
 
 /** Применяет миграции из папки apps/server/drizzle при каждом запуске. */
 export async function runMigrations(url: string) {
-  const sql = postgres(url, { max: 1, ssl: sslFor(url), connect_timeout: 30 });
+  const sql = postgres(url, { max: 1, ssl: sslFor(url), connect_timeout: 30, onnotice: () => undefined }); // без «relation already exists, skipping»
   const here = path.dirname(fileURLToPath(import.meta.url));
   // Из dist/index.js и из src/db/client.ts папка миграций находится по-разному.
   const candidates = [path.resolve(here, '../drizzle'), path.resolve(here, '../../drizzle')];

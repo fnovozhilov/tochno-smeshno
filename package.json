@@ -18,6 +18,7 @@
     "test": "npm run test -w @ts/core -w @ts/server",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "db:generate": "npm run db:generate -w @ts/server",
-    "import": "npm run import -w @ts/server --"
+    "import": "npm run import -w @ts/server --",
+    "backup": "npm run backup -w @ts/server --"
   }
 }

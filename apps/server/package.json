@@ -10,7 +10,9 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
     "db:generate": "drizzle-kit generate",
-    "import": "tsx --env-file-if-exists=../../.env src/importers/cli.ts"
+    "import": "tsx --env-file-if-exists=../../.env src/importers/cli.ts",
+    "backup": "node dist/backup.js",
+    "backup:dev": "tsx --env-file-if-exists=../../.env src/backup/cli.ts"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",

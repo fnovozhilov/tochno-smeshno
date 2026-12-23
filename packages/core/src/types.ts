@@ -55,6 +55,7 @@ export const LABEL_NAMES: Record<string, string> = {
   lgbt: 'ЛГБТ',
   drugs: 'Наркотики',
   suicide: 'Суицид',
+  outdated: 'Старьё',
 };
 
 export interface TopicSetting {
