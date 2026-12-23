@@ -39,7 +39,7 @@ const schema = z.object({
   /** Длиннее — анекдот «длинный» и не показывается. Порог уточняется на этапе дизайна. */
   MAX_TEXT_LENGTH: z.coerce.number().int().positive().default(700),
   /** Версия оформления картинки «Поделиться»: при смене дизайна увеличить — картинки перерисуются. */
-  SHARE_CARD_DESIGN_VERSION: z.coerce.number().int().positive().default(2),
+  SHARE_CARD_DESIGN_VERSION: z.coerce.number().int().positive().default(3),
   /** Часовой пояс для границ дней в статистике. */
   STATS_TIMEZONE: z.string().default('Europe/Minsk'),
   /** Сколько секунд initData считается свежей. */

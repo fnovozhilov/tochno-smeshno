@@ -51,7 +51,7 @@ export function Saved({ onBack }: { onBack: () => void }) {
         <article key={it.card.id} className="saved-item">
           <div className="saved-text">{it.card.text}</div>
           <div className="saved-actions">
-            <button className="pill dark" onClick={() => share(it)} disabled={busy === it.card.id}>
+            <button className="pill outline" onClick={() => share(it)} disabled={busy === it.card.id}>
               {busy === it.card.id ? '…' : '✉️ Поделиться'}
             </button>
             <button className="pill outline" onClick={() => remove(it)}>🗑️ Убрать</button>

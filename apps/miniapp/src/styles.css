@@ -70,23 +70,38 @@ button:disabled { opacity: 0.6; cursor: default; }
 .badge.reports { background: #ffe1d9; color: #8a2410; font-weight: 800; }
 .badge.labels { background: #fff1b8; color: #5e4a00; font-weight: 700; }
 
-/* Три кнопки внизу: белые, с тёмной обводкой; делят ширину и помещаются даже на 360 px. */
-.bottom { position: absolute; left: 0; right: 0; bottom: 30px; display: flex; gap: 6px; }
-.bottom > button {
-  flex: 1 1 auto; min-width: 0; min-height: 50px; padding: 0 5px; border: 2px solid var(--ink); border-radius: 25px;
-  background: var(--white); font-weight: 700; font-size: 13px; letter-spacing: -0.25px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
+/* Нижняя панель (вариант «Б»): широкая «Поделиться», по бокам круглые «Запрещенка!» и «Сохранить». */
+.bottom { position: absolute; left: 0; right: 0; bottom: 30px; display: flex; align-items: center; gap: 8px; }
+.bottom > button { height: 52px; border: 2px solid var(--ink); background: var(--white); font-weight: 700; }
+.bottom > .round { flex: 0 0 52px; width: 52px; padding: 0; border-radius: 50%; font-size: 22px; line-height: 1; }
+.bottom > .share { flex: 1 1 auto; min-width: 0; padding: 0 12px; border-radius: 26px; font-size: 15px; white-space: nowrap; }
 .bottom > .save.on { background: var(--saved); }
 .hint { position: absolute; left: 0; right: 0; bottom: 6px; margin: 0; text-align: center; font-size: 12px; color: var(--hint); }
 
 /* Режим «кнопки-стрелки» */
-.stack.with-arrows .card.top { inset: 0 0 156px; }
+.stack.with-arrows .card.top { inset: 0 0 158px; }
 .stack.with-arrows .card.under { inset: 14px 10px 148px; }
 .stack.with-arrows .bottom { bottom: 26px; }
-.arrows { position: absolute; left: 0; right: 0; bottom: 88px; display: flex; gap: 10px; }
+.arrows { position: absolute; left: 0; right: 0; bottom: 90px; display: flex; gap: 10px; }
 .arrow { flex: 1; min-height: 56px; border: 0; border-radius: 28px; color: var(--white); font-family: var(--display); font-weight: 800; font-size: 15px; }
 .arrow.nope { background: var(--red); }
 .arrow.like { background: var(--green); }
+
+/* Подсказка новичку */
+.coach { position: absolute; top: -6px; left: -16px; right: -16px; bottom: 92px; z-index: 10; background: rgba(30, 27, 22, 0.62); display: flex; align-items: center; justify-content: center; padding: 16px 16px 56px; }
+.coach-card { width: 100%; max-width: 360px; background: var(--white); border-radius: 24px; padding: 20px 20px 18px; display: flex; flex-direction: column; gap: 12px; }
+.coach-card h2 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 19px; }
+.coach-card ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.4; }
+.coach-card li { display: flex; gap: 10px; }
+.coach-card li > span { flex-shrink: 0; width: 22px; text-align: center; }
+.coach-card .btn { align-self: stretch; }
+.coach-tips { position: absolute; left: 16px; right: 16px; bottom: 6px; display: flex; justify-content: space-between; pointer-events: none; }
+.coach-tip { position: relative; background: var(--white); border-radius: 12px; padding: 6px 10px; font-size: 13px; font-weight: 700; }
+.coach-tip::after { content: ''; position: absolute; bottom: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: var(--white); }
+.coach-tip.left::after { left: 19px; }
+.coach-tip.right::after { right: 19px; }
+.stack.with-arrows .coach { bottom: 150px; }
+.stack.with-arrows .coach-tips { display: none; }
 
 /* Всё просмотрено */
 .empty { flex: 1; margin: 6px 16px 26px; background: var(--white); border-radius: 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px; text-align: center; gap: 14px; }
@@ -114,7 +129,7 @@ button:disabled { opacity: 0.6; cursor: default; }
 .saved-actions { display: flex; gap: 10px; margin-top: 12px; }
 .pill { min-height: 44px; padding: 0 18px; border-radius: 22px; font-weight: 700; font-size: 14px; }
 .pill.dark { border: 0; background: var(--ink); color: var(--white); }
-.pill.outline { border: 2px solid var(--ink); background: transparent; }
+.pill.outline { border: 2px solid var(--ink); background: var(--white); }
 
 /* Настройки */
 .choice { display: flex; flex-direction: column; gap: 10px; }
@@ -158,7 +173,5 @@ button:disabled { opacity: 0.6; cursor: default; }
 @media (max-width: 370px) {
   .logo { font-size: 16px; }
   .icon-btn { width: 40px; }
-  .bottom { gap: 4px; }
-  .bottom > button { font-size: 11.5px; padding: 0 4px; letter-spacing: -0.3px; }
   .arrow { font-size: 14px; }
 }

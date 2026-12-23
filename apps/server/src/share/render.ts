@@ -150,7 +150,7 @@ export function createImageCache(max = 300) {
   };
 }
 
-/** Картинка приглашения («Пригласить друга») по макету: знак, название, строка о приложении и подсказка «Листай…». */
+/** Картинка приглашения («Пригласить друга»): знак, название, слоган и подсказка «Листай…». */
 export async function renderInviteCard(_botUsername: string): Promise<Buffer> {
   const W = 1080, H = 1080;
   const tree = h(
@@ -159,7 +159,7 @@ export async function renderInviteCard(_botUsername: string): Promise<Buffer> {
     [
       h('img', { width: 400, height: 400, flexShrink: 0 }, undefined, { src: LOGO, width: 400, height: 400 }),
       h('div', { display: 'flex', flexWrap: 'wrap', justifyContent: 'center', marginTop: 36, maxWidth: 900, fontFamily: 'Unbounded', fontWeight: 800, fontSize: 104, letterSpacing: -2, lineHeight: 1.15, textAlign: 'center' }, TITLE),
-      h('div', { display: 'flex', marginTop: 36, maxWidth: 820, fontSize: 48, lineHeight: 1.3, textAlign: 'center' }, 'Анекдоты, которые смешны именно тебе'),
+      h('div', { display: 'flex', marginTop: 36, maxWidth: 820, fontSize: 48, lineHeight: 1.3, textAlign: 'center' }, 'Как Тиндер, только для анекдотов'),
       h('div', { display: 'flex', marginTop: 36, padding: '18px 40px', borderRadius: 60, background: INK, color: '#FFFFFF', fontSize: 36, fontWeight: 700 }, 'Листай: вправо — смешно, влево — нет'),
     ],
   );

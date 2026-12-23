@@ -5,6 +5,7 @@ import { api } from '../api/client';
 import { useFeed } from './useFeed';
 import { SwipeCard, type SwipeCardHandle } from './SwipeCard';
 import { Logo } from '../ui/Logo';
+import { Coach, coachSeen } from './Coach';
 
 /** Экран ленты (дизайн этапа 8). */
 export function Feed({ prefetchAt, first, mode = 'normal', staff = false, swipeMode = 'swipe', onInvite }: { prefetchAt: number; first: ContentCard | null; mode?: FeedMode; staff?: boolean; swipeMode?: SwipeMode; onInvite?: () => void }) {
@@ -15,6 +16,8 @@ export function Feed({ prefetchAt, first, mode = 'normal', staff = false, swipeM
   // Анекдоты, сохранённые в этой сессии ленты (кнопка меняется на «Сохранено»).
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const topRef = useRef<SwipeCardHandle>(null);
+  // Подсказка новичку про круглые кнопки — один раз (запоминается на устройстве).
+  const [coach, setCoach] = useState(() => !coachSeen());
 
   // Стрелки клавиатуры — для проверки в браузере на компьютере.
   useEffect(() => {
@@ -64,9 +67,14 @@ export function Feed({ prefetchAt, first, mode = 'normal', staff = false, swipeM
       setTimeout(() => setToast(null), 1800);
     });
   };
+  const flash = (t: string) => {
+    setToast(t);
+    setTimeout(() => setToast(null), 1800);
+  };
   const onSave = async () => {
     const id = top.id;
     const next = !savedIds.has(id);
+    flash(next ? 'Сохранено в ⭐' : 'Убрано из сохранённых');
     setSavedIds((s) => {
       const n = new Set(s);
       if (next) n.add(id);
@@ -112,15 +120,27 @@ export function Feed({ prefetchAt, first, mode = 'normal', staff = false, swipeM
           </button>
         </div>
       )}
+      {/* Вариант «Б»: широкая «Поделиться», по бокам круглые «Запрещенка!» и «Сохранить». */}
       <div className="bottom">
-        <button className="report" onClick={onReport} aria-label={staff ? 'Запрещенка: заблокировать анекдот' : 'Запрещенка: пожаловаться на анекдот'}>
-          ⛔️ Запрещенка!
+        <button
+          className="round report"
+          onClick={onReport}
+          aria-label={staff ? 'Запрещенка: заблокировать анекдот' : 'Запрещенка: пожаловаться на анекдот'}
+          title="Запрещенка!"
+        >
+          ⛔️
         </button>
         <button className="share" onClick={onShare} disabled={sharing} aria-label="Поделиться анекдотом">
           {sharing ? '…' : '✉️ Поделиться'}
         </button>
-        <button className={`save${savedIds.has(top.id) ? ' on' : ''}`} onClick={onSave} aria-pressed={savedIds.has(top.id)}>
-          {savedIds.has(top.id) ? '⭐ Сохранено' : '⭐ Сохранить'}
+        <button
+          className={`round save${savedIds.has(top.id) ? ' on' : ''}`}
+          onClick={onSave}
+          aria-pressed={savedIds.has(top.id)}
+          aria-label={savedIds.has(top.id) ? 'Сохранено. Нажми, чтобы убрать' : 'Сохранить'}
+          title={savedIds.has(top.id) ? 'Сохранено' : 'Сохранить'}
+        >
+          ⭐
         </button>
       </div>
       {staff ? (
@@ -129,6 +149,7 @@ export function Feed({ prefetchAt, first, mode = 'normal', staff = false, swipeM
         !buttons && <p className="hint">← не смешно · смешно →</p>
       )}
       {toast && <div className="toast">{toast}</div>}
+      {coach && <Coach staff={staff} swipes={!buttons} onClose={() => setCoach(false)} />}
     </div>
   );
 }
