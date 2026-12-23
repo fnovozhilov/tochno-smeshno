@@ -34,7 +34,7 @@ export function Settings({
     <section className="panel">
       <div className="panel-head">
         <h2>Настройки</h2>
-        <button className="link" onClick={onBack}>Назад</button>
+        <button className="back" onClick={onBack}>Назад</button>
       </div>
       <h3>Как листать анекдоты</h3>
       <div className="choice" role="radiogroup" aria-label="Режим перелистывания">
@@ -56,10 +56,10 @@ export function Settings({
       {error && <p className="error">Не удалось сохранить. Попробуйте ещё раз.</p>}
       {isAdmin && (
         <>
-          <h3>Админка</h3>
+          <h3>Админка <span className="admin-note">— видна только админу</span></h3>
           <div className="admin-menu">
-            <button className="btn" onClick={() => onOpenAdmin('stats')}>Статистика</button>
-            <button className="btn" onClick={() => onOpenAdmin('topics')}>Темы</button>
+            <button onClick={() => onOpenAdmin('stats')}>📊 Статистика</button>
+            <button onClick={() => onOpenAdmin('topics')}>🏷️ Темы</button>
           </div>
         </>
       )}

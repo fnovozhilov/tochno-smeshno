@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { encodeStartParam, encodeInviteParam, decodeStartParam } from './startParam.js';
-import { fontSizeFor } from './render.js';
+import { fitFontSize, MAX_FONT, MIN_FONT } from './render.js';
 
 describe('startapp', () => {
   it('кодирует и раскодирует', () => {
@@ -21,11 +21,11 @@ describe('startapp', () => {
 });
 
 describe('размер шрифта карточки', () => {
-  it('короткий крупнее длинного, в пределах 30–64', () => {
-    const s = fontSizeFor('Коротко.');
-    const l = fontSizeFor('Длинный анекдот. '.repeat(60));
-    expect(s).toBe(64);
-    expect(l).toBe(30);
-    expect(fontSizeFor('Средний '.repeat(25))).toBeGreaterThan(l);
+  it('короткий крупнее длинного, в пределах MIN_FONT–MAX_FONT', async () => {
+    const s = await fitFontSize('Коротко.');
+    const l = await fitFontSize('— Реплика, короткая.\n'.repeat(60));
+    expect(s).toBe(MAX_FONT);
+    expect(l).toBe(MIN_FONT);
+    expect(await fitFontSize('Средний '.repeat(25))).toBeGreaterThan(l);
   });
 });

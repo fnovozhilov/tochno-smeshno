@@ -16,7 +16,7 @@ function Tile({ label, value, note }: { label: string; value: string; note?: str
   );
 }
 
-/** Экран статистики админа (ТЗ, раздел 4.7). Оформление временное. */
+/** Экран статистики админа (ТЗ, раздел 4.7). */
 export function Stats({ onClose }: { onClose: () => void }) {
   const [period, setPeriod] = useState<StatsPeriod>('today');
   const [s, setS] = useState<StatsResponse | null>(null);
@@ -32,7 +32,7 @@ export function Stats({ onClose }: { onClose: () => void }) {
     <section className="panel">
       <div className="panel-head">
         <h2>Статистика</h2>
-        <button className="link" onClick={onClose}>Закрыть</button>
+        <button className="back" onClick={onClose}>← Настройки</button>
       </div>
       <div className="modes small" role="tablist" aria-label="Период">
         {PERIODS.map(([p, t]) => (
@@ -73,6 +73,7 @@ export function Stats({ onClose }: { onClose: () => void }) {
           <h3>Виральность</h3>
           <div className="tiles">
             <Tile label="Переходов по ссылкам" value={num(s.virality.referralOpens)} />
+            <Tile label="Приглашений отправлено" value={num(s.virality.invitesSent)} />
             <Tile label="K-фактор" value={num(s.virality.kFactor, 2)} note="новые по ссылке / активные" />
           </div>
           <h3>Модерация</h3>

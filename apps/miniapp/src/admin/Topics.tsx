@@ -26,18 +26,18 @@ export function Topics({ onClose }: { onClose: () => void }) {
     <section className="panel">
       <div className="panel-head">
         <h2>Темы</h2>
-        <button className="link" onClick={onClose}>Закрыть</button>
+        <button className="back" onClick={onClose}>← Настройки</button>
       </div>
-      <p className="panel-note">Выключенная тема скрывает из ленты её непроверенные анекдоты. Проверенные админом или модератором показываются всегда.</p>
+      <p className="panel-note">Выключенная тема скрывает у клиентов её непроверенные анекдоты. Проверенные админом или модератором видны всегда.</p>
       {error && <p className="error">Не удалось сохранить или загрузить. Попробуйте ещё раз.</p>}
       {!topics && !error && <p>Загрузка…</p>}
       {topics?.map((t) => (
         <label key={t.label} className="topic">
           <span>
             <b>{LABEL_NAMES[t.label] ?? t.label}</b>
-            <small>{t.count.toLocaleString('ru')} анекдотов</small>
+            <small>{t.count.toLocaleString('ru')} анекдотов{t.enabled ? '' : ' · скрыты у клиентов'}</small>
           </span>
-          <input type="checkbox" checked={t.enabled} onChange={() => toggle(t)} />
+          <input type="checkbox" role="switch" className="switch" checked={t.enabled} onChange={() => toggle(t)} />
         </label>
       ))}
     </section>

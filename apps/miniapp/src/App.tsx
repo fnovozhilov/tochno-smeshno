@@ -42,15 +42,15 @@ export function App() {
   };
 
   return (
-    <main className={`screen ${platform.colorScheme()}`}>
+    <main className="screen">
       <header className="topbar">
-        <span className="logo">Точно смешно</span>
+        <span className="logo">Точно смешно🎯😂</span>
         {me && me.env !== 'production' && <span className="env">{me.env}</span>}
         {me && (
           <span className="top-right">
             <button className="icon-btn" onClick={onInvite} aria-label="Пригласить друга">➕</button>
-            <button className="icon-btn" onClick={() => setPanel(panel === 'saved' ? null : 'saved')} aria-label="Сохранённые анекдоты">⭐</button>
-            <button className="icon-btn" onClick={() => setPanel(panel === 'settings' ? null : 'settings')} aria-label="Настройки">⚙️</button>
+            <button className={`icon-btn${panel === 'saved' ? ' on' : ''}`} onClick={() => setPanel(panel === 'saved' ? null : 'saved')} aria-label="Сохранённые анекдоты">⭐</button>
+            <button className={`icon-btn${panel && panel !== 'saved' ? ' on' : ''}`} onClick={() => setPanel(panel === 'settings' ? null : 'settings')} aria-label="Настройки">⚙️</button>
           </span>
         )}
       </header>
@@ -77,7 +77,7 @@ export function App() {
         // Лента не размонтируется при открытии экранов — «Назад» возвращает на то же место.
         // key: при смене режима лента начинается заново.
         <div className="feed-wrap" hidden={!!panel}>
-        <Feed key={mode} prefetchAt={me.config.feedPrefetchAt} first={mode === 'normal' ? me.sharedCard : null} mode={mode} staff={isStaff} swipeMode={settings.swipeMode} />
+        <Feed key={mode} prefetchAt={me.config.feedPrefetchAt} first={mode === 'normal' ? me.sharedCard : null} mode={mode} staff={isStaff} swipeMode={settings.swipeMode} onInvite={onInvite} />
         </div>
       )}
       {toast && <div className="toast top">{toast}</div>}

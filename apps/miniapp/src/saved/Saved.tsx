@@ -41,8 +41,9 @@ export function Saved({ onBack }: { onBack: () => void }) {
     <section className="panel saved">
       <div className="panel-head">
         <h2>Сохранённые</h2>
-        <button className="link" onClick={onBack}>Назад</button>
+        <button className="back" onClick={onBack}>Назад</button>
       </div>
+      {items && items.length > 0 && <p className="panel-note">Сверху — последние сохранённые</p>}
       {error && <p className="error">Не удалось загрузить сохранённые.</p>}
       {!items && !error && <p>Загрузка…</p>}
       {items && items.length === 0 && <p className="panel-note">Здесь будут анекдоты, которые ты сохранишь кнопкой ⭐ Сохранить.</p>}
@@ -50,10 +51,10 @@ export function Saved({ onBack }: { onBack: () => void }) {
         <article key={it.card.id} className="saved-item">
           <div className="saved-text">{it.card.text}</div>
           <div className="saved-actions">
-            <button className="share small" onClick={() => share(it)} disabled={busy === it.card.id}>
+            <button className="pill dark" onClick={() => share(it)} disabled={busy === it.card.id}>
               {busy === it.card.id ? '…' : '✉️ Поделиться'}
             </button>
-            <button className="report small" onClick={() => remove(it)}>Убрать</button>
+            <button className="pill outline" onClick={() => remove(it)}>🗑️ Убрать</button>
           </div>
         </article>
       ))}

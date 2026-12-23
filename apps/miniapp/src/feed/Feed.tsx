@@ -4,9 +4,10 @@ import { shareCard } from './share';
 import { api } from '../api/client';
 import { useFeed } from './useFeed';
 import { SwipeCard, type SwipeCardHandle } from './SwipeCard';
+import { Logo } from '../ui/Logo';
 
-/** Экран ленты. Оформление временное: дизайн утверждается на этапе 8. */
-export function Feed({ prefetchAt, first, mode = 'normal', staff = false, swipeMode = 'swipe' }: { prefetchAt: number; first: ContentCard | null; mode?: FeedMode; staff?: boolean; swipeMode?: SwipeMode }) {
+/** Экран ленты (дизайн этапа 8). */
+export function Feed({ prefetchAt, first, mode = 'normal', staff = false, swipeMode = 'swipe', onInvite }: { prefetchAt: number; first: ContentCard | null; mode?: FeedMode; staff?: boolean; swipeMode?: SwipeMode; onInvite?: () => void }) {
   const buttons = swipeMode === 'buttons';
   const { queue, status, react, report, retry } = useFeed(prefetchAt, first, mode);
   const [sharing, setSharing] = useState(false);
@@ -35,13 +36,20 @@ export function Feed({ prefetchAt, first, mode = 'normal', staff = false, swipeM
     );
   if (!queue.length)
     return (
-      <div className="center stub">
+      <div className="empty">
+        <Logo />
         {mode === 'recheck' ? (
-          <p className="stub-title">Всё перепроверено</p>
+          <>
+            <h1>Всё перепроверено</h1>
+            <p>Новые анекдоты с метками автоматики появятся здесь сами.</p>
+          </>
         ) : (
           <>
-            <p className="stub-title">Ты просмотрел все анекдоты</p>
-            <p>Заходи попозже, чтобы увидеть свежие.</p>
+            <h1>Ты просмотрел все анекдоты</h1>
+            <p>Заходи попозже, чтобы увидеть свежие. А пока — загляни в ⭐ сохранённые или пригласи друга ➕</p>
+            {onInvite && (
+              <button className="btn" onClick={onInvite}>➕ Пригласить друга</button>
+            )}
           </>
         )}
       </div>
@@ -90,9 +98,8 @@ export function Feed({ prefetchAt, first, mode = 'normal', staff = false, swipeM
   return (
     <div className={`stack${buttons ? ' with-arrows' : ''}`}>
       {next && (
-        <article className="card under" key={next.id}>
-          <div className="card-text">{next.text}</div>
-        </article>
+        // Подложка следующей карточки — без текста, как в макете.
+        <div className="card under" key={next.id} aria-hidden="true" />
       )}
       <SwipeCard key={top.id} ref={topRef} card={top} onSwiped={onSwiped} draggable={!buttons} />
       {buttons && (
@@ -116,7 +123,11 @@ export function Feed({ prefetchAt, first, mode = 'normal', staff = false, swipeM
           {savedIds.has(top.id) ? '⭐ Сохранено' : '⭐ Сохранить'}
         </button>
       </div>
-      {!buttons && <p className="hint">← не смешно · смешно →</p>}
+      {staff ? (
+        <p className="hint">{mode === 'recheck' ? 'Свайп — вернуть в показ' : 'Свайп — проверен'} · «Запрещенка!» — блок навсегда</p>
+      ) : (
+        !buttons && <p className="hint">← не смешно · смешно →</p>
+      )}
       {toast && <div className="toast">{toast}</div>}
     </div>
   );

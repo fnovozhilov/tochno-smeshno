@@ -1,0 +1,1 @@
+Шрифты приложения (лицензия SIL Open Font License 1.1): Unbounded 800 (The Unbounded Project Authors) и Inter 400/600/700/800 (The Inter Project Authors). Оставлены только латиница и кириллица, поэтому файлы маленькие (30–50 КБ).

@@ -5,52 +5,65 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 /**
- * Картинка «Поделиться»: анекдот на карточке, внизу — подпись-водяной знак.
- * Оформление временное, утверждается на этапе 8; смена дизайна — увеличить SHARE_CARD_DESIGN_VERSION.
+ * Картинка «Поделиться» по утверждённому дизайну этапа 8:
+ * белая карточка с коралловой кавычкой, внизу — знак, «Точно смешно🎯😂» и @бот.
+ * Смена оформления — увеличить SHARE_CARD_DESIGN_VERSION (Telegram кэширует картинки по адресу).
  */
 export const CARD_W = 1080;
 export const CARD_H = 1350;
+export const TITLE = 'Точно смешно🎯😂';
 
-function fontsDir(): string {
+const INK = '#1E1B16';
+const MINT = '#7CE0C3';
+const CORAL = '#FF5A36';
+
+function assetsDir(): string {
   const here = path.dirname(fileURLToPath(import.meta.url));
-  const c = [path.resolve(here, '../assets/fonts'), path.resolve(here, '../../assets/fonts')];
-  const d = c.find((p) => existsSync(path.join(p, 'Inter-Regular.otf')));
+  const c = [path.resolve(here, '../assets'), path.resolve(here, '../../assets')];
+  const d = c.find((p) => existsSync(path.join(p, 'fonts', 'Inter-Regular.otf')));
   if (!d) throw new Error('Не найдены шрифты assets/fonts');
   return d;
 }
 
-let fonts: { name: string; data: Buffer; weight: 400 | 700; style: 'normal' }[] | null = null;
-function loadFonts() {
+type Font = { name: string; data: Buffer; weight: 400 | 700 | 800; style: 'normal' };
+let fonts: Font[] | null = null;
+function loadFonts(): Font[] {
   if (!fonts) {
-    const d = fontsDir();
+    const d = path.join(assetsDir(), 'fonts');
     fonts = [
       { name: 'Inter', data: readFileSync(path.join(d, 'Inter-Regular.otf')), weight: 400, style: 'normal' },
       { name: 'Inter', data: readFileSync(path.join(d, 'Inter-Bold.otf')), weight: 700, style: 'normal' },
+      { name: 'Unbounded', data: readFileSync(path.join(d, 'Unbounded-ExtraBold.ttf')), weight: 800, style: 'normal' },
     ];
   }
   return fonts;
 }
 
-// Аватар бота (мишень-смайл, мятная палитра) — для подписи внизу.
-const LOGO = `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><circle cx="256" cy="256" r="256" fill="#7CE0C3"/><circle cx="256" cy="262" r="186" fill="none" stroke="#1E1B16" stroke-width="16"/><circle cx="256" cy="262" r="146" fill="none" stroke="#1E1B16" stroke-width="16"/><circle cx="256" cy="262" r="104" fill="#FF5A36" stroke="#1E1B16" stroke-width="12"/><ellipse cx="222" cy="238" rx="11" ry="16" fill="#1E1B16"/><ellipse cx="290" cy="238" rx="11" ry="16" fill="#1E1B16"/><path d="M200 278 Q256 340 312 278" fill="none" stroke="#1E1B16" stroke-width="14" stroke-linecap="round"/></svg>`).toString('base64')}`;
-
-const TEXT_W = CARD_W - 2 * 56 - 2 * 72; // ширина текста внутри белой карточки
-const TEXT_H = CARD_H - 2 * 56 - 120 - 2 * 64; // высота: минус поля, подпись и отступы
-
 /**
- * Самый крупный шрифт (30–64 px), при котором текст по оценке помещается в карточку.
- * Оценка грубая (средняя ширина буквы ≈ 0,53 кегля), поэтому берём с запасом.
+ * Эмодзи: на сервере нет цветного шрифта, поэтому нужные знаки лежат картинками в assets/emoji
+ * (Noto Color Emoji, лицензия OFL). Неизвестные эмодзи satori просто пропустит.
  */
-export function fontSizeFor(text: string): number {
-  const paras = text.split('\n');
-  for (let fs = 64; fs > 30; fs -= 2) {
-    const perLine = Math.floor(TEXT_W / (0.53 * fs));
-    const lines = paras.reduce((n, p) => n + Math.max(1, Math.ceil(p.length / perLine)), 0);
-    const height = lines * fs * 1.38 + paras.length * fs * 0.25;
-    if (height <= TEXT_H * 0.92) return fs;
-  }
-  return 30;
+const emojiCache = new Map<string, string | null>();
+function emojiDataUri(segment: string): string | null {
+  if (emojiCache.has(segment)) return emojiCache.get(segment)!;
+  const code = [...segment].map((c) => c.codePointAt(0)!.toString(16)).filter((c) => c !== 'fe0f').join('-');
+  const file = path.join(assetsDir(), 'emoji', `emoji-${code}.png`);
+  const uri = existsSync(file) ? `data:image/png;base64,${readFileSync(file).toString('base64')}` : null;
+  emojiCache.set(segment, uri);
+  return uri;
 }
+const loadAdditionalAsset = async (code: string, segment: string) => (code === 'emoji' ? (emojiDataUri(segment) ?? '') : []);
+
+// Знак «мишень-смайл» без фона — как в макете.
+const LOGO = `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><circle cx="256" cy="262" r="186" fill="none" stroke="${INK}" stroke-width="16"/><circle cx="256" cy="262" r="146" fill="none" stroke="${INK}" stroke-width="16"/><circle cx="256" cy="262" r="104" fill="${CORAL}" stroke="${INK}" stroke-width="12"/><ellipse cx="222" cy="238" rx="11" ry="16" fill="${INK}"/><ellipse cx="290" cy="238" rx="11" ry="16" fill="${INK}"/><path d="M200 278 Q256 340 312 278" fill="none" stroke="${INK}" stroke-width="14" stroke-linecap="round"/></svg>`).toString('base64')}`;
+
+const PAD = 56; // поле вокруг белой карточки
+const CARD_PAD_X = 84;
+const CARD_PAD_Y = 80;
+const FOOTER = 104 + 40; // знак 104 px и отступ над ним
+const QUOTE = 96 + 24; // кавычка и отступ под ней
+const TEXT_W = CARD_W - 2 * PAD - 2 * CARD_PAD_X; // 800
+const TEXT_H = CARD_H - 2 * PAD - FOOTER - 2 * CARD_PAD_Y - QUOTE; // 830
 
 type El = { type: string; props: Record<string, unknown> & { children?: unknown } };
 const h = (type: string, style: Record<string, unknown>, children?: unknown, extra: Record<string, unknown> = {}): El => ({
@@ -58,32 +71,64 @@ const h = (type: string, style: Record<string, unknown>, children?: unknown, ext
   props: { style, children, ...extra },
 });
 
+export const MIN_FONT = 22;
+export const MAX_FONT = 56;
+const LINE = 1.4;
+
+const paragraphsOf = (text: string) => text.split('\n').map((line) => h('div', { display: 'flex' }, line || ' '));
+
+/** Высота текста при данном кегле: satori раскладывает строки так же, как на итоговой картинке. */
+async function measureHeight(text: string, fs: number): Promise<number> {
+  const el = h('div', { display: 'flex', flexDirection: 'column', width: TEXT_W, fontSize: fs, lineHeight: LINE, fontFamily: 'Inter' }, paragraphsOf(text));
+  const svg = await satori(el as never, { width: TEXT_W, fonts: loadFonts(), loadAdditionalAsset });
+  const m = /height="([\d.]+)"/.exec(svg);
+  return m ? Number(m[1]) : Infinity;
+}
+
+/** Самый крупный кегль (22–56 px, шаг 2), при котором текст целиком помещается в карточку. */
+export async function fitFontSize(text: string): Promise<number> {
+  let lo = MIN_FONT / 2, hi = MAX_FONT / 2; // ищем в «шагах по 2 px»
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if ((await measureHeight(text, mid * 2)) <= TEXT_H) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo * 2;
+}
+
+const toJpeg = (svg: string) => sharp(Buffer.from(svg)).jpeg({ quality: 88, mozjpeg: true }).toBuffer();
+
 export async function renderShareCard(text: string, botUsername: string): Promise<Buffer> {
-  const fs = fontSizeFor(text);
-  const paragraphs = text.split('\n').map((line) => h('div', { display: 'flex', marginBottom: Math.round(fs * 0.25) }, line || ' '));
+  const fs = await fitFontSize(text);
+  const paragraphs = paragraphsOf(text);
   const tree = h(
     'div',
-    { width: CARD_W, height: CARD_H, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', background: '#7CE0C3', padding: 56, fontFamily: 'Inter' },
+    { width: CARD_W, height: CARD_H, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', background: MINT, padding: PAD, fontFamily: 'Inter', color: INK },
     [
       h(
         'div',
         {
-          flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 0, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', background: '#FFFFFF', borderRadius: 48,
-          padding: '64px 72px', color: '#1E1B16', fontSize: fs, lineHeight: 1.38, overflow: 'hidden',
+          flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 0, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center',
+          background: '#FFFFFF', borderRadius: 56, padding: `${CARD_PAD_Y}px ${CARD_PAD_X}px`, overflow: 'hidden',
         },
-        paragraphs,
+        [
+          // Кавычка: рисуем в своей рамке и обрезаем лишний «воздух» шрифта, чтобы она не наезжала на текст.
+          h('div', { display: 'flex', flexShrink: 0, height: 96, marginBottom: 24, overflow: 'hidden', alignItems: 'flex-end' }, [
+            h('div', { display: 'flex', fontFamily: 'Unbounded', fontWeight: 800, fontSize: 150, lineHeight: 1, height: 150, marginBottom: -36, color: CORAL }, '«'),
+          ]),
+          h('div', { display: 'flex', flexDirection: 'column', fontSize: fs, lineHeight: LINE }, paragraphs),
+        ],
       ),
-      h('div', { display: 'flex', alignItems: 'center', marginTop: 36, color: '#1E1B16' }, [
-        h('img', { width: 84, height: 84, marginRight: 24 }, undefined, { src: LOGO, width: 84, height: 84 }),
+      h('div', { display: 'flex', alignItems: 'center', marginTop: 40 }, [
+        h('img', { width: 104, height: 104, marginRight: 28, flexShrink: 0 }, undefined, { src: LOGO, width: 104, height: 104 }),
         h('div', { display: 'flex', flexDirection: 'column' }, [
-          h('div', { fontSize: 40, fontWeight: 700 }, 'Точно смешно'),
-          h('div', { fontSize: 30, opacity: 0.75 }, `@${botUsername}`),
+          h('div', { display: 'flex', fontFamily: 'Unbounded', fontWeight: 800, fontSize: 46 }, TITLE),
+          h('div', { display: 'flex', fontSize: 30, color: '#1F3F36', marginTop: 4 }, `@${botUsername}`),
         ]),
       ]),
     ],
   );
-  const svg = await satori(tree as never, { width: CARD_W, height: CARD_H, fonts: loadFonts() });
-  return sharp(Buffer.from(svg)).jpeg({ quality: 86, mozjpeg: true }).toBuffer();
+  return toJpeg(await satori(tree as never, { width: CARD_W, height: CARD_H, fonts: loadFonts(), loadAdditionalAsset }));
 }
 
 /** Небольшой кэш готовых картинок в памяти. */
@@ -105,15 +150,18 @@ export function createImageCache(max = 300) {
   };
 }
 
-/** Картинка приглашения («Пригласить друга»): логотип, название и одна строка о приложении. */
-export async function renderInviteCard(botUsername: string): Promise<Buffer> {
+/** Картинка приглашения («Пригласить друга») по макету: знак, название, строка о приложении и подсказка «Листай…». */
+export async function renderInviteCard(_botUsername: string): Promise<Buffer> {
   const W = 1080, H = 1080;
-  const tree = h('div', { width: W, height: H, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#7CE0C3', padding: 80, fontFamily: 'Inter', color: '#1E1B16' }, [
-    h('img', { width: 420, height: 420 }, undefined, { src: LOGO, width: 420, height: 420 }),
-    h('div', { fontSize: 104, fontWeight: 700, marginTop: 48 }, 'Точно смешно'),
-    h('div', { fontSize: 46, marginTop: 20, textAlign: 'center', display: 'flex' }, 'Анекдоты, которые смешны именно тебе'),
-    h('div', { fontSize: 36, marginTop: 36, opacity: 0.75 }, `@${botUsername}`),
-  ]);
-  const svg = await satori(tree as never, { width: W, height: H, fonts: loadFonts() });
-  return sharp(Buffer.from(svg)).jpeg({ quality: 86, mozjpeg: true }).toBuffer();
+  const tree = h(
+    'div',
+    { width: W, height: H, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: MINT, padding: 90, fontFamily: 'Inter', color: INK },
+    [
+      h('img', { width: 400, height: 400, flexShrink: 0 }, undefined, { src: LOGO, width: 400, height: 400 }),
+      h('div', { display: 'flex', flexWrap: 'wrap', justifyContent: 'center', marginTop: 36, maxWidth: 900, fontFamily: 'Unbounded', fontWeight: 800, fontSize: 104, letterSpacing: -2, lineHeight: 1.15, textAlign: 'center' }, TITLE),
+      h('div', { display: 'flex', marginTop: 36, maxWidth: 820, fontSize: 48, lineHeight: 1.3, textAlign: 'center' }, 'Анекдоты, которые смешны именно тебе'),
+      h('div', { display: 'flex', marginTop: 36, padding: '18px 40px', borderRadius: 60, background: INK, color: '#FFFFFF', fontSize: 36, fontWeight: 700 }, 'Листай: вправо — смешно, влево — нет'),
+    ],
+  );
+  return toJpeg(await satori(tree as never, { width: W, height: H, fonts: loadFonts(), loadAdditionalAsset }));
 }
