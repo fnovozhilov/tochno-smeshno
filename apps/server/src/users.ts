@@ -12,6 +12,8 @@ export interface CurrentUser {
   isNewUser: boolean;
   /** Параметр запуска текущего открытия (startapp). */
   startParam: string | null;
+  /** В initData сказано, что пользователь разрешил боту писать ему. */
+  allowsWriteToPm: boolean;
 }
 
 function nameOf(u: TelegramUser): string | null {
@@ -89,7 +91,7 @@ export async function upsertTelegramUser(
     const roles: Role[] = ['client'];
     if (adminIds.has(providerUserId)) roles.push('admin');
     else if (moderatorIds.has(providerUserId)) roles.push('moderator');
-    return { id: userId, telegramId: providerUserId, displayName, roles, isNewUser, startParam };
+    return { id: userId, telegramId: providerUserId, displayName, roles, isNewUser, startParam, allowsWriteToPm: tg.allows_write_to_pm === true };
   });
 }
 

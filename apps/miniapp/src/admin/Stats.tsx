@@ -4,6 +4,7 @@ import { api } from '../api/client';
 
 const pct = (v: number | null) => (v === null ? '—' : `${(v * 100).toFixed(1).replace('.', ',')}%`);
 const num = (v: number | null, digits = 0) => (v === null ? '—' : v.toLocaleString('ru', { maximumFractionDigits: digits }));
+const DT_STATUS: Record<string, string> = { candidate: 'ждёт проверки', approved: 'подтверждён', sending: 'идёт рассылка', sent: 'разослан', skipped: 'пропущен' };
 const PERIODS: [StatsPeriod, string][] = [['today', 'Сегодня'], ['7d', '7 дней'], ['30d', '30 дней']];
 
 function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
@@ -76,6 +77,32 @@ export function Stats({ onClose }: { onClose: () => void }) {
             <Tile label="Приглашений отправлено" value={num(s.virality.invitesSent)} />
             <Tile label="K-фактор" value={num(s.virality.kFactor, 2)} note="новые по ссылке / активные" />
           </div>
+          <h3>🎯 Топ дня {!s.dailyTop.enabled && <span className="admin-note">— рассылка выключена</span>}</h3>
+          <div className="tiles">
+            <Tile label="Подписчиков" value={num(s.dailyTop.subscribers)} note={`доступно для рассылки: ${num(s.dailyTop.reachable)}`} />
+            <Tile label="Доставлено" value={num(s.dailyTop.delivered)} note={`не доставлено: ${num(s.dailyTop.failed)}`} />
+            <Tile label="Нажали «Ещё смешнее →»" value={num(s.dailyTop.opens)} note={`${pct(s.dailyTop.openRate)} от доставленных`} />
+            <Tile label="Отписались" value={num(s.dailyTop.unsubscribes)} note="в Настройках" />
+            <Tile label="Вопрос показан" value={num(s.dailyTop.asked)} note={`ответили «Да»: ${num(s.dailyTop.answeredYes)}`} />
+          </div>
+          {s.dailyTop.recent.length > 0 && (
+            <table className="stats-table">
+              <caption>Последние рассылки</caption>
+              <thead>
+                <tr><th>Дата</th><th>Статус</th><th>Доставлено</th><th>Нажатий</th></tr>
+              </thead>
+              <tbody>
+                {s.dailyTop.recent.map((r) => (
+                  <tr key={r.date} title={r.text ?? ''}>
+                    <td>{r.date.slice(8, 10)}.{r.date.slice(5, 7)}</td>
+                    <td>{DT_STATUS[r.status] ?? r.status}</td>
+                    <td>{num(r.delivered)}</td>
+                    <td>{num(r.opens)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
           <h3>Модерация</h3>
           <div className="tiles">
             <Tile label="Жалоб" value={num(s.moderation.reports)} note={`из них на проверенные: ${s.moderation.reportsAfterReview}`} />

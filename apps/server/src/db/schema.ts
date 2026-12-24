@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   pgTable, pgEnum, uuid, text, timestamp, boolean, primaryKey, uniqueIndex, index,
   integer, bigserial, jsonb, real, date, doublePrecision, smallint,
@@ -22,6 +23,11 @@ export const users = pgTable('users', {
   // Заполняются на этапе 5 («Поделиться»); ссылки на content_items появятся вместе с таблицей.
   invitedByUserId: uuid('invited_by_user_id'),
   invitedWithContentId: uuid('invited_with_content_id'),
+  /** Может ли бот писать пользователю: да после /start или разрешения в Mini App, нет после ответа Telegram 403 (релиз 9.1). */
+  canMessage: boolean('can_message').notNull().default(false),
+  canMessageAt: timestamp('can_message_at', { withTimezone: true }),
+  /** Когда бот прислал приветствие (один раз), чтобы бот появился в списке чатов. */
+  welcomeSentAt: timestamp('welcome_sent_at', { withTimezone: true }),
 });
 
 /** Учётные записи на платформах; к одному пользователю можно привязать несколько. */
@@ -54,9 +60,14 @@ export const userRoles = pgTable(
 );
 
 /** Настройки пользователя. В MVP экрана настроек нет; таблица — заготовка. */
+export const dailyTopState = pgEnum('daily_top_state', ['not_asked', 'on', 'off']);
+
 export const userSettings = pgTable('user_settings', {
   userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
   swipeMode: swipeMode('swipe_mode').notNull().default('swipe'),
+  /** Подписка на «Топ анекдот дня»: on — только после «Да» или включения в Настройках. */
+  dailyTop: dailyTopState('daily_top').notNull().default('not_asked'),
+  dailyTopAskedAt: timestamp('daily_top_asked_at', { withTimezone: true }),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -191,7 +202,7 @@ export const userContentViews = pgTable(
     reaction: viewReaction('reaction').notNull().default('none'),
     shared: boolean('shared').notNull().default(false),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.contentId] })],
+  (t) => [primaryKey({ columns: [t.userId, t.contentId] }), index('ucv_first_seen').on(t.firstSeenAt)],
 );
 
 /** Жалобы («Запрещенка!» клиента). */
@@ -293,3 +304,49 @@ export const favorites = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.contentId] }), index('favorites_user_time').on(t.userId, t.createdAt)],
 );
+
+// ───────────────────────── Релиз 9.1: «Топ анекдот дня» ─────────────────────────
+
+export const dailyTopStatus = pgEnum('daily_top_status', ['candidate', 'approved', 'sending', 'sent', 'skipped']);
+export const dailyTopSendStatus = pgEnum('daily_top_send_status', ['sent', 'failed', 'blocked']);
+
+/** Анекдот дня на каждую дату рассылки. Анекдот, который уже был топом, не повторяется. */
+export const dailyTops = pgTable(
+  'daily_tops',
+  {
+    sendDate: date('send_date').primaryKey(),
+    /** Дата, за которую брались прочитанные анекдоты (sendDate − 2 дня). */
+    readDate: date('read_date').notNull(),
+    contentId: uuid('content_id').references(() => contentItems.id),
+    status: dailyTopStatus('status').notNull().default('candidate'),
+    /** Кандидаты, которые админ заменил кнопкой «Другой» (для этой даты). */
+    rejected: uuid('rejected').array().notNull().default(sql`'{}'::uuid[]`),
+    chosenAt: timestamp('chosen_at', { withTimezone: true }).notNull().defaultNow(),
+    approvedBy: uuid('approved_by').references(() => users.id),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [index('daily_tops_content').on(t.contentId)],
+);
+
+/** Кому отправлен анекдот дня: продолжение после перезапуска и статистика доставки. */
+export const dailyTopSends = pgTable(
+  'daily_top_sends',
+  {
+    sendDate: date('send_date').notNull(),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    status: dailyTopSendStatus('status').notNull(),
+    error: text('error'),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.sendDate, t.userId] }), index('daily_top_sends_time').on(t.sentAt)],
+);
+
+/** Общие настройки приложения (ключ → значение). daily_top_enabled — выключатель рассылки. */
+export const appSettings = pgTable('app_settings', {
+  key: text('key').primaryKey(),
+  value: jsonb('value').notNull(),
+  updatedBy: uuid('updated_by').references(() => users.id),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});

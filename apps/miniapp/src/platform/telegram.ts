@@ -12,6 +12,7 @@ interface TgWebApp {
   isVersionAtLeast(v: string): boolean;
   shareMessage?: (id: string, cb?: (sent: boolean) => void) => void;
   openTelegramLink(url: string): void;
+  requestWriteAccess?: (cb?: (granted: boolean) => void) => void;
   setHeaderColor?: (c: string) => void;
   setBackgroundColor?: (c: string) => void;
   setBottomBarColor?: (c: string) => void;
@@ -54,5 +55,15 @@ export function createTelegramBridge(): PlatformBridge {
       return new Promise((resolve) => app.shareMessage!(id, (sent) => resolve(Boolean(sent))));
     },
     openLink: (url) => app.openTelegramLink(url),
+    requestWriteAccess: () =>
+      new Promise<boolean>((resolve) => {
+        // Bot API 6.9+. Если разрешение уже есть, Telegram сразу отвечает true без окна.
+        if (!app.requestWriteAccess || !app.isVersionAtLeast('6.9')) return resolve(false);
+        try {
+          app.requestWriteAccess((granted) => resolve(!!granted));
+        } catch {
+          resolve(false);
+        }
+      }),
   };
 }

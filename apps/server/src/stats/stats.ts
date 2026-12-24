@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import type { StatsPeriod, StatsResponse } from '@ts/core';
 import type { Db } from '../db/client.js';
 import type { Config } from '../config.js';
+import { isDailyTopEnabled } from '../daily/dailyTop.js';
 
 const DAYS: Record<StatsPeriod, number> = { today: 1, '7d': 7, '30d': 30 };
 const ratio = (a: number, b: number) => (b > 0 ? a / b : null);
@@ -25,7 +26,7 @@ export async function computeStats(db: Db, cfg: Config, period: StatsPeriod): Pr
 
   const q = async <T extends Record<string, unknown>>(query: ReturnType<typeof sql>) => [...(await db.execute<T>(query))];
 
-  const [users, act, eng, ret1, ret7, mod, recheck, base, topics, top] = await Promise.all([
+  const [users, act, eng, ret1, ret7, mod, recheck, base, topics, top, dt, dtRecent, dtEnabled] = await Promise.all([
     q<{ total: number; new: number; via: number }>(sql`
       select count(*) as total,
              count(*) filter (where first_seen_at >= ${startTs}) as new,
@@ -98,6 +99,23 @@ export async function computeStats(db: Db, cfg: Config, period: StatsPeriod): Pr
       from content_stats s join content_items c on c.id = s.content_id
       where s.views >= ${cfg.NEW_CONTENT_MAX_VIEWS} and c.review_status <> 'blocked'
       order by s.rating desc limit 10`),
+    q<{ subscribers: number; reachable: number; delivered: number; failed: number; opens: number; unsubs: number; asked: number; yes: number }>(sql`
+      select
+        (select count(*) from user_settings where daily_top = 'on') as subscribers,
+        (select count(*) from user_settings s join users u on u.id = s.user_id where s.daily_top = 'on' and u.can_message and u.status = 'active') as reachable,
+        (select count(*) from daily_top_sends where sent_at >= ${startTs} and status = 'sent') as delivered,
+        (select count(*) from daily_top_sends where sent_at >= ${startTs} and status <> 'sent') as failed,
+        (select count(*) from events where type = 'daily_top_open' and created_at >= ${startTs}) as opens,
+        (select count(*) from events where type = 'daily_top_unsubscribe' and created_at >= ${startTs}) as unsubs,
+        (select count(*) from events where type = 'daily_top_ask' and created_at >= ${startTs}) as asked,
+        (select count(*) from events where type = 'daily_top_answer' and payload->>'answer' = 'yes' and created_at >= ${startTs}) as yes`),
+    q<{ date: string; status: string; text: string | null; delivered: number; opens: number }>(sql`
+      select d.send_date::text as date, d.status::text as status, c.text,
+             (select count(*) from daily_top_sends x where x.send_date = d.send_date and x.status = 'sent') as delivered,
+             (select count(*) from events e where e.type = 'daily_top_open' and e.payload->>'sendDate' = d.send_date::text) as opens
+      from daily_tops d left join content_items c on c.id = d.content_id
+      order by d.send_date desc limit 7`),
+    isDailyTopEnabled(db),
   ]);
 
   /**
@@ -175,5 +193,18 @@ export async function computeStats(db: Db, cfg: Config, period: StatsPeriod): Pr
       blocked: n(t.blocked),
     })),
     top: top.map((r) => ({ shortId: r.short_id, text: r.text, rating: Number(r.rating), views: n(r.views), likes: n(r.likes), shares: n(r.shares), saves: n(r.saves) })),
+    dailyTop: {
+      enabled: dtEnabled,
+      subscribers: n(dt[0].subscribers),
+      reachable: n(dt[0].reachable),
+      delivered: n(dt[0].delivered),
+      failed: n(dt[0].failed),
+      opens: n(dt[0].opens),
+      openRate: ratio(n(dt[0].opens), n(dt[0].delivered)),
+      unsubscribes: n(dt[0].unsubs),
+      asked: n(dt[0].asked),
+      answeredYes: n(dt[0].yes),
+      recent: dtRecent.map((r) => ({ date: r.date, status: r.status, text: r.text, delivered: n(r.delivered), opens: n(r.opens) })),
+    },
   };
 }

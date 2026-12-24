@@ -1,4 +1,7 @@
 import type { FeedResponse, MeResponse, Reaction, FeedPool, FeedMode, SharePrepareResponse, TopicSetting, StatsPeriod, StatsResponse, SavedItem, InvitePrepareResponse, UserSettings, SwipeMode } from '@ts/core';
+
+/** Ответ «нет разрешения писать» при включении «Топа дня». */
+export const NO_WRITE_ACCESS = 409;
 import { platform } from '../platform';
 
 export class ApiError extends Error {
@@ -40,6 +43,13 @@ export const api = {
   invitePrepare: () => request<InvitePrepareResponse>('/api/invite/prepare', { method: 'POST', body: '{}' }),
   inviteResult: (sent: boolean | null) => fireAndForget('/api/invite/result', { sent }),
   setSwipeMode: (swipeMode: SwipeMode) => request<UserSettings>('/api/settings', { method: 'POST', body: JSON.stringify({ swipeMode }) }),
+  setDailyTop: (dailyTop: 'on' | 'off', writeAccess = false) =>
+    request<UserSettings>('/api/settings', { method: 'POST', body: JSON.stringify({ dailyTop, writeAccess }) }),
+  dailyTopAsked: (likes: number) => fireAndForget('/api/daily-top/ask', { likes }),
+  dailyTopAnswer: (answer: 'yes' | 'no', writeAccess = false) =>
+    request<UserSettings>('/api/daily-top/answer', { method: 'POST', body: JSON.stringify({ answer, writeAccess }) }),
+  dailyTopAdmin: () => request<{ enabled: boolean }>('/api/admin/daily-top'),
+  setDailyTopAdmin: (enabled: boolean) => request<{ enabled: boolean }>('/api/admin/daily-top', { method: 'POST', body: JSON.stringify({ enabled }) }),
   saved: () => request<SavedItem[]>('/api/saved'),
   setSaved: (contentId: string, saved: boolean, from: 'feed' | 'saved') =>
     request<{ ok: boolean }>('/api/saved', { method: 'POST', body: JSON.stringify({ contentId, saved, from }) }),

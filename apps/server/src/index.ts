@@ -18,7 +18,7 @@ async function main() {
 
   if (config.botMode === 'webhook' && config.publicUrl) {
     const secret = await webhookSecret(config.BOT_TOKEN);
-    await bot.api.setWebhook(`${config.publicUrl}/bot/${secret}`, { secret_token: secret, drop_pending_updates: false });
+    await bot.api.setWebhook(`${config.publicUrl}/bot/${secret}`, { secret_token: secret, drop_pending_updates: false, allowed_updates: ['message', 'callback_query', 'my_chat_member'] });
     await bot.api.setChatMenuButton({ menu_button: { type: 'web_app', text: 'Открыть', web_app: { url: `${config.publicUrl}/` } } });
     app.log.info('webhook set');
   } else if (config.botMode === 'polling') {

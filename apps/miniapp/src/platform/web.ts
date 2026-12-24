@@ -11,5 +11,6 @@ export function createWebBridge(): PlatformBridge {
     colorScheme: () => (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
     shareMessage: () => Promise.resolve(null),
     openLink: (url) => void window.open(url, '_blank'),
+    requestWriteAccess: () => Promise.resolve(false),
   };
 }

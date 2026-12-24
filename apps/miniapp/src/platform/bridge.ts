@@ -20,4 +20,6 @@ export interface PlatformBridge {
   shareMessage(preparedMessageId: string): Promise<boolean | null>;
   /** Открыть ссылку t.me внутри Telegram (или в браузере вне его). */
   openLink(url: string): void;
+  /** Попросить разрешение боту писать пользователю (системное окно Telegram). true — разрешено. */
+  requestWriteAccess(): Promise<boolean>;
 }

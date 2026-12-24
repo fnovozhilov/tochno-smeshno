@@ -20,6 +20,22 @@ export interface MeResponse {
   /** Открыто по ссылке «Поделиться» — этот анекдот показать первым. */
   sharedCard: ContentCard | null;
   settings: UserSettings;
+  /** «Топ анекдот дня»: данные, чтобы приложение решило, когда задать вопрос о подписке. */
+  dailyTop: DailyTopClientInfo;
+}
+
+/** «Топ анекдот дня» на стороне клиента (релиз 9.1). */
+export interface DailyTopClientInfo {
+  /** Рассылка включена админом (общий выключатель). */
+  enabled: boolean;
+  /** Бот может писать пользователю (нажат /start или дано разрешение). */
+  canMessage: boolean;
+  /** Сколько лайков у пользователя всего. */
+  likes: number;
+  /** После скольких лайков задать вопрос (DAILY_TOP_ASK_AFTER_LIKES). */
+  askAfterLikes: number;
+  /** Вопрос уже задавался. */
+  asked: boolean;
 }
 
 /** Анекдот в ленте. */
@@ -142,6 +158,20 @@ export interface StatsResponse {
   /** По темам — за всё время. */
   topics: { label: string; enabled: boolean; items: number; views: number; likeRate: number | null; shares: number; sharesPer100Views: number | null; savesPer100Views: number | null; reports: number; blocked: number }[];
   top: { shortId: string; text: string; rating: number; views: number; likes: number; shares: number; saves: number }[];
+  /** «Топ анекдот дня» (релиз 9.1). Подписчики — на сейчас, остальное — за период. */
+  dailyTop: {
+    enabled: boolean;
+    subscribers: number;
+    reachable: number;
+    delivered: number;
+    failed: number;
+    opens: number;
+    openRate: number | null;
+    unsubscribes: number;
+    asked: number;
+    answeredYes: number;
+    recent: { date: string; status: string; text: string | null; delivered: number; opens: number }[];
+  };
 }
 
 /** Сохранённый анекдот (экран «Сохранённые»). */
@@ -161,4 +191,8 @@ export type SwipeMode = 'swipe' | 'buttons';
 export interface UserSettings {
   /** swipe — свайпы, buttons — стрелки «Не смешно» / «Смешно». Работает только один режим. */
   swipeMode: SwipeMode;
+  /** Подписка на «Топ анекдот дня»: not_asked — вопрос ещё не задавался (рассылка не приходит). */
+  dailyTop: DailyTopState;
 }
+
+export type DailyTopState = 'not_asked' | 'on' | 'off';

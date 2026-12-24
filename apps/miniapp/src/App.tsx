@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { FeedMode, MeResponse, UserSettings } from '@ts/core';
+import type { DailyTopClientInfo, FeedMode, MeResponse, UserSettings } from '@ts/core';
 import { api, ApiError } from './api/client';
 import { platform } from './platform';
 import { Feed } from './feed/Feed';
@@ -8,6 +8,7 @@ import { Stats } from './admin/Stats';
 import { Saved } from './saved/Saved';
 import { Settings } from './settings/Settings';
 import { inviteFriend } from './feed/share';
+import { DailyTopAsk } from './dailyTop/Ask';
 
 type State = { kind: 'loading' } | { kind: 'ok'; me: MeResponse } | { kind: 'outside' } | { kind: 'error'; text: string };
 
@@ -15,8 +16,12 @@ export function App() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [mode, setMode] = useState<FeedMode>('normal');
   const [panel, setPanel] = useState<'topics' | 'stats' | 'saved' | 'settings' | null>(null);
-  const [settings, setSettings] = useState<UserSettings>({ swipeMode: 'swipe' });
+  const [settings, setSettings] = useState<UserSettings>({ swipeMode: 'swipe', dailyTop: 'not_asked' });
   const [toast, setToast] = useState<string | null>(null);
+  // «Топ анекдот дня»: вопрос после N лайков (если бот может писать и вопрос ещё не задавался).
+  const [dt, setDt] = useState<DailyTopClientInfo | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [answering, setAnswering] = useState(false);
 
   useEffect(() => {
     platform.ready();
@@ -25,6 +30,7 @@ export function App() {
       .me()
       .then((me) => {
         setSettings(me.settings);
+        setDt(me.dailyTop);
         setState({ kind: 'ok', me });
       })
       .catch((e) => setState({ kind: 'error', text: e instanceof ApiError ? `Ошибка входа (${e.status})` : 'Сервер недоступен' }));
@@ -33,6 +39,38 @@ export function App() {
   const me = state.kind === 'ok' ? state.me : null;
   const isAdmin = !!me?.roles.includes('admin');
   const isStaff = isAdmin || !!me?.roles.includes('moderator');
+
+  const flash = (t: string, ms = 2500) => {
+    setToast(t);
+    setTimeout(() => setToast(null), ms);
+  };
+
+  const onLike = () => {
+    setDt((d) => {
+      if (!d) return d;
+      const next = { ...d, likes: d.likes + 1 };
+      if (next.enabled && next.canMessage && !next.asked && next.likes >= next.askAfterLikes) {
+        next.asked = true;
+        api.dailyTopAsked(next.likes);
+        setAsking(true);
+      }
+      return next;
+    });
+  };
+
+  const onAnswer = async (yes: boolean) => {
+    setAnswering(true);
+    try {
+      const s = await api.dailyTopAnswer(yes ? 'yes' : 'no');
+      setSettings(s);
+      if (yes) flash(s.dailyTop === 'on' ? 'Готово! Топ анекдот дня — каждое утро 🎯' : 'Не получилось — включи в ⚙️ Настройках');
+    } catch {
+      if (yes) flash('Не получилось — включи в ⚙️ Настройках');
+    } finally {
+      setAnswering(false);
+      setAsking(false);
+    }
+  };
 
   const onInvite = async () => {
     const r = await inviteFriend();
@@ -70,16 +108,25 @@ export function App() {
       {me && panel === 'topics' && <Topics onClose={() => setPanel('settings')} />}
       {me && panel === 'stats' && <Stats onClose={() => setPanel('settings')} />}
       {me && panel === 'settings' && (
-        <Settings settings={settings} onChange={setSettings} onBack={() => setPanel(null)} isAdmin={isAdmin} onOpenAdmin={setPanel} />
+        <Settings
+          settings={settings}
+          onChange={setSettings}
+          onBack={() => setPanel(null)}
+          isAdmin={isAdmin}
+          onOpenAdmin={setPanel}
+          canMessage={!!dt?.canMessage}
+          onCanMessage={() => setDt((d) => (d ? { ...d, canMessage: true } : d))}
+        />
       )}
       {me && panel === 'saved' && <Saved onBack={() => setPanel(null)} />}
       {me && (
         // Лента не размонтируется при открытии экранов — «Назад» возвращает на то же место.
         // key: при смене режима лента начинается заново.
         <div className="feed-wrap" hidden={!!panel}>
-        <Feed key={mode} prefetchAt={me.config.feedPrefetchAt} first={mode === 'normal' ? me.sharedCard : null} mode={mode} staff={isStaff} swipeMode={settings.swipeMode} onInvite={onInvite} />
+        <Feed key={mode} prefetchAt={me.config.feedPrefetchAt} first={mode === 'normal' ? me.sharedCard : null} mode={mode} staff={isStaff} swipeMode={settings.swipeMode} onInvite={onInvite} onLike={onLike} />
         </div>
       )}
+      {asking && <DailyTopAsk onAnswer={onAnswer} busy={answering} />}
       {toast && <div className="toast top">{toast}</div>}
     </main>
   );

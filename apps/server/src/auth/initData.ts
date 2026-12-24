@@ -9,6 +9,8 @@ export interface TelegramUser {
   language_code?: string;
   is_premium?: boolean;
   photo_url?: string;
+  /** Пользователь разрешил боту писать ему (флажок при первом входе в Mini App). */
+  allows_write_to_pm?: boolean;
 }
 
 export interface InitData {

@@ -7,8 +7,9 @@ import type { Config } from '../config.js';
 import { computeStats } from '../stats/stats.js';
 import { isAdmin } from '../users.js';
 import { logEvent, sessionIdFrom } from '../feed/events.js';
+import { isDailyTopEnabled, setDailyTopEnabled } from '../daily/dailyTop.js';
 
-/** Админка (только админ): переключатели тем и статистика. */
+/** Админка (только админ): переключатели тем, статистика, выключатель «Топа дня». */
 export async function adminRoutes(app: FastifyInstance, opts: { db: Db; config: Config }) {
   const { db, config } = opts;
 
@@ -40,5 +41,14 @@ export async function adminRoutes(app: FastifyInstance, opts: { db: Db; config: 
     const q = z.object({ period: z.enum(['today', '7d', '30d']).default('today') }).parse(req.query);
     await logEvent(db, { userId: req.currentUser.id, sessionId: sessionIdFrom(req.headers['x-session-id']), type: 'admin_stats_open', payload: { period: q.period } });
     return computeStats(db, config, q.period);
+  });
+
+  /** Общий выключатель рассылки «Топ анекдот дня» (на случай сбоя). */
+  app.get('/api/admin/daily-top', async () => ({ enabled: await isDailyTopEnabled(db) }));
+  app.post('/api/admin/daily-top', async (req) => {
+    const b = z.object({ enabled: z.boolean() }).parse(req.body);
+    await setDailyTopEnabled(db, b.enabled, req.currentUser.id);
+    await logEvent(db, { userId: req.currentUser.id, sessionId: sessionIdFrom(req.headers['x-session-id']), type: 'daily_top_toggle', payload: { enabled: b.enabled } });
+    return { enabled: b.enabled };
   });
 }

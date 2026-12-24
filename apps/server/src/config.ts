@@ -42,6 +42,19 @@ const schema = z.object({
   SHARE_CARD_DESIGN_VERSION: z.coerce.number().int().positive().default(3),
   /** Часовой пояс для границ дней в статистике. */
   STATS_TIMEZONE: z.string().default('Europe/Minsk'),
+  // ── «Топ анекдот дня» (релиз 9.1; ТЗ, раздел 4.4г) ──
+  /** После скольких лайков спросить о подписке (только если бот может писать пользователю). */
+  DAILY_TOP_ASK_AFTER_LIKES: z.coerce.number().int().positive().default(10),
+  /** Время рассылки по STATS_TIMEZONE (ЧЧ:ММ). */
+  DAILY_TOP_TIME: z.string().regex(/^\d{2}:\d{2}$/).default('04:00'),
+  /** Время выбора кандидата на завтрашнюю рассылку — сразу после конца даты, за которую берутся прочитанные анекдоты. */
+  DAILY_TOP_PICK_TIME: z.string().regex(/^\d{2}:\d{2}$/).default('00:05'),
+  /** Беззвучная отправка. */
+  DAILY_TOP_SILENT: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  /** Сообщений в секунду (бесплатный лимит Telegram — 30). */
+  DAILY_TOP_RATE: z.coerce.number().positive().max(30).default(30),
+  /** Адрес Bot API (только для проверки с имитацией Telegram). */
+  TELEGRAM_API_ROOT: z.string().url().optional(),
   /** Сколько секунд initData считается свежей. */
   INIT_DATA_MAX_AGE_SEC: z.coerce.number().default(24 * 60 * 60),
 });

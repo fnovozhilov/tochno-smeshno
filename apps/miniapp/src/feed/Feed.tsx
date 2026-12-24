@@ -8,7 +8,7 @@ import { Logo } from '../ui/Logo';
 import { Coach, coachSeen } from './Coach';
 
 /** Экран ленты (дизайн этапа 8). */
-export function Feed({ prefetchAt, first, mode = 'normal', staff = false, swipeMode = 'swipe', onInvite }: { prefetchAt: number; first: ContentCard | null; mode?: FeedMode; staff?: boolean; swipeMode?: SwipeMode; onInvite?: () => void }) {
+export function Feed({ prefetchAt, first, mode = 'normal', staff = false, swipeMode = 'swipe', onInvite, onLike }: { prefetchAt: number; first: ContentCard | null; mode?: FeedMode; staff?: boolean; swipeMode?: SwipeMode; onInvite?: () => void; onLike?: () => void }) {
   const buttons = swipeMode === 'buttons';
   const { queue, status, react, report, retry } = useFeed(prefetchAt, first, mode);
   const [sharing, setSharing] = useState(false);
@@ -59,7 +59,10 @@ export function Feed({ prefetchAt, first, mode = 'normal', staff = false, swipeM
     );
 
   const [top, next] = queue;
-  const onSwiped = (r: Reaction) => react(r);
+  const onSwiped = (r: Reaction) => {
+    if (r === 'like') onLike?.();
+    react(r);
+  };
   const onReport = () => {
     topRef.current?.flingUp(() => {
       report();

@@ -1,6 +1,6 @@
 # Развёртывание в Railway
 
-Две среды в одном проекте: **staging** (ветка `staging`, бот @tochno_smeshno_test_bot) и **production** (ветка `main`, бот @tochno_smeshno_bot). Запуск production — в [PRODUCTION.md](PRODUCTION.md), резервные копии — в [BACKUP.md](BACKUP.md).
+Две среды в одном проекте: **staging** (ветка `staging`, бот @tochno_smeshno_test_bot) и **production** (ветка `main`, бот @tochno_smeshno_bot). Запуск production — в [PRODUCTION.md](PRODUCTION.md), резервные копии — в [BACKUP.md](BACKUP.md), рассылка «Топ анекдот дня» (сервис `daily-top` в каждой среде) — в [DAILY_TOP.md](DAILY_TOP.md).
 
 ## Настройки сервиса приложения (Settings)
 

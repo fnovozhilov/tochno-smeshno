@@ -34,13 +34,13 @@ export async function buildApp(config: Config, db: Db) {
   app.get('/health', async () => ({ ok: true, env: config.APP_ENV }));
 
   await app.register(authPlugin, { config, db });
-  await app.register(meRoutes, { config, db });
+  const bot = createBot(config, db);
+  await app.register(meRoutes, { config, db, botApi: bot.api });
   await app.register(feedRoutes, { config, db, strategy: createRatingStrategy(db, config) });
 
   await app.register(adminRoutes, { db, config });
   await app.register(savedRoutes, { config, db });
-  await app.register(settingsRoutes, { db });
-  const bot = createBot(config);
+  await app.register(settingsRoutes, { db, config, botApi: bot.api });
   await app.register(shareRoutes, { config, db, botApi: bot.api });
   if (config.botMode === 'webhook') {
     const secret = await webhookSecret(config.BOT_TOKEN);
