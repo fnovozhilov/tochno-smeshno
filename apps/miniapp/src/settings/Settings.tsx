@@ -12,6 +12,7 @@ export function Settings({
   onOpenAdmin,
   canMessage,
   onCanMessage,
+  onOpenAbout,
 }: {
   settings: UserSettings;
   onChange: (s: UserSettings) => void;
@@ -20,13 +21,14 @@ export function Settings({
   onOpenAdmin: (p: 'stats' | 'topics') => void;
   canMessage: boolean;
   onCanMessage: () => void;
+  onOpenAbout: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [dtBusy, setDtBusy] = useState(false);
   const [dtEnabled, setDtEnabled] = useState<boolean | null>(null);
 
   useEffect(() => {
-    if (isAdmin) api.dailyTopAdmin().then((r) => setDtEnabled(r.enabled)).catch(() => setDtEnabled(null));
+    if (isAdmin && platform.kind !== 'vk') api.dailyTopAdmin().then((r) => setDtEnabled(r.enabled)).catch(() => setDtEnabled(null));
   }, [isAdmin]);
 
   const choose = async (swipeMode: SwipeMode) => {
@@ -42,6 +44,7 @@ export function Settings({
     }
   };
 
+  const isVk = platform.kind === 'vk';
   const subscribed = settings.dailyTop === 'on';
   const chooseDailyTop = async (on: boolean) => {
     if (on === subscribed || dtBusy) return;
@@ -99,6 +102,7 @@ export function Settings({
           </span>
         </label>
       </div>
+      {!isVk && (<>
       <h3>🎯 Топ анекдот дня</h3>
       <div className="choice" role="radiogroup" aria-label="Топ анекдот дня">
         <label className={subscribed ? 'on' : ''}>
@@ -115,6 +119,7 @@ export function Settings({
           </span>
         </label>
       </div>
+      </>)}
       {error && <p className="error">{error}</p>}
       {isAdmin && (
         <>
@@ -123,15 +128,18 @@ export function Settings({
             <button onClick={() => onOpenAdmin('stats')}>📊 Статистика</button>
             <button onClick={() => onOpenAdmin('topics')}>🏷️ Темы</button>
           </div>
-          <label className="setting-row">
+          {!isVk && (<label className="setting-row">
             <span>
               <b>Рассылка «Топ анекдот дня»</b>
               <small>{dtEnabled === null ? 'Загрузка…' : dtEnabled ? 'Включена: выбор кандидата в 00:05, рассылка в 04:00' : 'Выключена: кандидат не выбирается, рассылки нет'}</small>
             </span>
             <input type="checkbox" role="switch" className="switch" checked={!!dtEnabled} disabled={dtEnabled === null} onChange={toggleMailing} aria-label="Рассылка «Топ анекдот дня»" />
-          </label>
+          </label>)}
         </>
       )}
+      <div className="admin-menu">
+        <button onClick={onOpenAbout}>ℹ️ О приложении</button>
+      </div>
     </section>
   );
 }

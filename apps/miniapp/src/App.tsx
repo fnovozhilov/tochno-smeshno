@@ -7,6 +7,7 @@ import { Topics } from './admin/Topics';
 import { Stats } from './admin/Stats';
 import { Saved } from './saved/Saved';
 import { Settings } from './settings/Settings';
+import { About } from './about/About';
 import { inviteFriend } from './feed/share';
 import { DailyTopAsk } from './dailyTop/Ask';
 
@@ -15,7 +16,7 @@ type State = { kind: 'loading' } | { kind: 'ok'; me: MeResponse } | { kind: 'out
 export function App() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [mode, setMode] = useState<FeedMode>('normal');
-  const [panel, setPanel] = useState<'topics' | 'stats' | 'saved' | 'settings' | null>(null);
+  const [panel, setPanel] = useState<'topics' | 'stats' | 'saved' | 'settings' | 'about' | null>(null);
   const [settings, setSettings] = useState<UserSettings>({ swipeMode: 'swipe', dailyTop: 'not_asked' });
   const [toast, setToast] = useState<string | null>(null);
   // «Топ анекдот дня»: вопрос после N лайков (если бот может писать и вопрос ещё не задавался).
@@ -103,7 +104,7 @@ export function App() {
         </div>
       )}
       {state.kind === 'loading' && <p className="center">Загрузка…</p>}
-      {state.kind === 'outside' && <p className="center">Откройте приложение через бота в Telegram.</p>}
+      {state.kind === 'outside' && <p className="center">Откройте приложение внутри Telegram или ВКонтакте.</p>}
       {state.kind === 'error' && <p className="center error">{state.text}</p>}
       {me && panel === 'topics' && <Topics onClose={() => setPanel('settings')} />}
       {me && panel === 'stats' && <Stats onClose={() => setPanel('settings')} />}
@@ -116,9 +117,11 @@ export function App() {
           onOpenAdmin={setPanel}
           canMessage={!!dt?.canMessage}
           onCanMessage={() => setDt((d) => (d ? { ...d, canMessage: true } : d))}
+          onOpenAbout={() => setPanel('about')}
         />
       )}
       {me && panel === 'saved' && <Saved onBack={() => setPanel(null)} />}
+      {me && panel === 'about' && <About onBack={() => setPanel('settings')} />}
       {me && (
         // Лента не размонтируется при открытии экранов — «Назад» возвращает на то же место.
         // key: при смене режима лента начинается заново.
