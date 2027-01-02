@@ -1,7 +1,7 @@
 import type { PlatformKind } from '@ts/core';
 
 /**
- * Всё общение с платформой (Telegram, позже VK, мобильное приложение, веб) идёт через этот интерфейс.
+ * Всё общение с платформой (Telegram, VK, мобильное приложение, веб) идёт через этот интерфейс.
  * Остальной код Mini App не знает, где он запущен.
  */
 export interface PlatformBridge {
@@ -18,7 +18,12 @@ export interface PlatformBridge {
    * null — платформа так не умеет (тогда используется openLink с запасной ссылкой).
    */
   shareMessage(preparedMessageId: string): Promise<boolean | null>;
-  /** Открыть ссылку t.me внутри Telegram (или в браузере вне его). */
+  /**
+   * Отправка ссылки (и текста) в личные сообщения через окно платформы.
+   * Есть у VK; у Telegram нет — там подготовленные сообщения.
+   */
+  shareLink?(link: string, text?: string): Promise<boolean | null>;
+  /** Открыть ссылку внутри платформы (или в браузере вне её). */
   openLink(url: string): void;
   /** Попросить разрешение боту писать пользователю (системное окно Telegram). true — разрешено. */
   requestWriteAccess(): Promise<boolean>;
