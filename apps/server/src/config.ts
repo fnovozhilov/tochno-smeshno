@@ -33,7 +33,7 @@ const schema = z.object({
   RATING_D: z.coerce.number().default(2),
   RATING_E: z.coerce.number().default(5),
   NEW_CONTENT_SHARE: z.coerce.number().min(0).max(1).default(0.15),
-  NEW_CONTENT_MAX_VIEWS: z.coerce.number().int().positive().default(20),
+  NEW_CONTENT_MAX_VIEWS: z.coerce.number().int().positive().default(5),
   FEED_BATCH_SIZE: z.coerce.number().int().positive().max(100).default(20),
   FEED_PREFETCH_AT: z.coerce.number().int().nonnegative().default(5),
   /** Длиннее — анекдот «длинный» и не показывается. Порог уточняется на этапе дизайна. */

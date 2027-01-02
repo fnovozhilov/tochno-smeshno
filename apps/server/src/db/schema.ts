@@ -123,7 +123,7 @@ export const contentItems = pgTable(
     mediaKey: text('media_key'),
     textHash: text('text_hash').notNull(),
     lengthChars: integer('length_chars').notNull(),
-    sourceScore: integer('source_score'),
+    sourceScore: doublePrecision('source_score'),
     sourceDate: date('source_date'),
     moderationStatus: moderationStatus('moderation_status').notNull().default('pending'),
     /** Каким набором провайдеров и версий размечен (например, keywords@1,profanity@1). */

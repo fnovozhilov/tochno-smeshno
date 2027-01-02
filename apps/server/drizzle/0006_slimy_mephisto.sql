@@ -1,0 +1,1 @@
+ALTER TABLE "content_items" ALTER COLUMN "source_score" SET DATA TYPE double precision;
