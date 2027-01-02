@@ -115,6 +115,8 @@ export interface SharePrepareResponse {
   preparedMessageId: string | null;
   /** Запасной вариант для старых версий Telegram: отправка ссылки с текстом. */
   fallbackUrl: string;
+  /** VK: ссылка и текст для отправки в личные сообщения (VKWebAppShare). */
+  vkShare?: { link: string; text: string };
 }
 
 export type StatsPeriod = 'today' | '7d' | '30d';
@@ -183,6 +185,8 @@ export interface SavedItem {
 export interface InvitePrepareResponse {
   preparedMessageId: string | null;
   fallbackUrl: string;
+  /** VK: ссылка и текст приглашения для отправки в личные сообщения. */
+  vkShare?: { link: string; text: string };
 }
 
 export type SwipeMode = 'swipe' | 'buttons';

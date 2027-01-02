@@ -19,7 +19,8 @@ export async function readSettings(db: Exec, userId: string): Promise<UserSettin
  * Включение «Топа дня» (из вопроса или из Настроек). Бот должен мочь писать пользователю:
  * writeAccess — Telegram только что подтвердил разрешение (WebApp.requestWriteAccess). Проверка — приветствие от бота.
  */
-export async function subscribeDailyTop(db: Exec, api: Api, cfg: Config, user: { id: string; telegramId: string }, writeAccess: boolean): Promise<boolean> {
+export async function subscribeDailyTop(db: Exec, api: Api | null, cfg: Config, user: { id: string; telegramId: string }, writeAccess: boolean): Promise<boolean> {
+  if (!api) return false; // VK: бота нет — рассылка «Топ дня» недоступна.
   if (writeAccess) {
     await db.execute(sql`update users set can_message = true, can_message_at = now() where id = ${user.id} and not can_message`);
     await sendWelcome(db, api, cfg, user.id, user.telegramId); // если 403 — can_message снова станет false
@@ -33,7 +34,7 @@ export async function subscribeDailyTop(db: Exec, api: Api, cfg: Config, user: {
 }
 
 /** Настройки (ТЗ, раздел «Настройки»): режим перелистывания и подписка на «Топ анекдот дня». */
-export async function settingsRoutes(app: FastifyInstance, opts: { db: Db; config: Config; botApi: Api }) {
+export async function settingsRoutes(app: FastifyInstance, opts: { db: Db; config: Config; botApi: Api | null }) {
   const { db } = opts;
   app.get('/api/settings', async (req): Promise<UserSettings> => readSettings(db, req.currentUser.id));
   app.post('/api/settings', async (req, reply) => {

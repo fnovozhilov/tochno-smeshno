@@ -123,7 +123,7 @@ export async function renderShareCard(text: string, botUsername: string): Promis
         h('img', { width: 104, height: 104, marginRight: 28, flexShrink: 0 }, undefined, { src: LOGO, width: 104, height: 104 }),
         h('div', { display: 'flex', flexDirection: 'column' }, [
           h('div', { display: 'flex', fontFamily: 'Unbounded', fontWeight: 800, fontSize: 46 }, TITLE),
-          h('div', { display: 'flex', fontSize: 30, color: '#1F3F36', marginTop: 4 }, `@${botUsername}`),
+          h('div', { display: 'flex', fontSize: 30, color: '#1F3F36', marginTop: 4 }, (botUsername.includes("/") ? botUsername : `@${botUsername}`)),
         ]),
       ]),
     ],

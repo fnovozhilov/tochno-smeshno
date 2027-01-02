@@ -16,12 +16,12 @@ async function main() {
   await app.listen({ port: config.PORT, host: '0.0.0.0' });
   app.log.info({ env: config.APP_ENV, botMode: config.botMode, publicUrl: config.publicUrl }, 'server started');
 
-  if (config.botMode === 'webhook' && config.publicUrl) {
+  if (bot && config.botMode === 'webhook' && config.publicUrl) {
     const secret = await webhookSecret(config.BOT_TOKEN);
     await bot.api.setWebhook(`${config.publicUrl}/bot/${secret}`, { secret_token: secret, drop_pending_updates: false, allowed_updates: ['message', 'callback_query', 'my_chat_member'] });
     await bot.api.setChatMenuButton({ menu_button: { type: 'web_app', text: 'Открыть', web_app: { url: `${config.publicUrl}/` } } });
     app.log.info('webhook set');
-  } else if (config.botMode === 'polling') {
+  } else if (bot && config.botMode === 'polling') {
     await bot.api.deleteWebhook();
     void bot.start();
     app.log.info('bot polling');
@@ -32,7 +32,7 @@ async function main() {
   const shutdown = async () => {
     app.log.info('shutting down');
     stopWorker();
-    if (config.botMode === 'polling') await bot.stop();
+    if (bot && config.botMode === 'polling') await bot.stop();
     await app.close();
     await sql.end();
     process.exit(0);

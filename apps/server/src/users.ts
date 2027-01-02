@@ -6,6 +6,11 @@ import type { TelegramUser } from './auth/initData.js';
 
 export interface CurrentUser {
   id: string;
+  /** Платформа, с которой пришёл запрос. */
+  provider: 'telegram' | 'vk';
+  /** ID пользователя на его платформе (строкой). */
+  providerUserId: string;
+  /** Telegram ID строкой; для VK — пустая строка (бот не используется). */
   telegramId: string;
   displayName: string | null;
   roles: Role[];
@@ -21,25 +26,34 @@ function nameOf(u: TelegramUser): string | null {
   return n || u.username || null;
 }
 
+interface ProfileInput {
+  provider: 'telegram' | 'vk';
+  providerUserId: string;
+  displayName: string | null;
+  languageCode?: string | null;
+  username?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  isPremium?: boolean | null;
+}
+
 /**
- * Находит или создаёт пользователя по учётной записи Telegram.
- * Обновляет имя, username и дату последнего входа.
+ * Находит или создаёт пользователя по учётной записи платформы.
+ * Обновляет имя и дату последнего входа. Общая для Telegram и VK.
  */
-export async function upsertTelegramUser(
+async function upsertProfile(
   db: Db,
-  tg: TelegramUser,
+  p: ProfileInput,
   startParam: string | null,
   adminIds: Set<string>,
-  moderatorIds: Set<string> = new Set(),
+  moderatorIds: Set<string>,
+  allowsWriteToPm: boolean,
 ): Promise<CurrentUser> {
-  const providerUserId = String(tg.id);
-  const displayName = nameOf(tg);
-
   return db.transaction(async (tx) => {
     const found = await tx
       .select({ userId: identities.userId })
       .from(identities)
-      .where(and(eq(identities.provider, 'telegram'), eq(identities.providerUserId, providerUserId)))
+      .where(and(eq(identities.provider, p.provider), eq(identities.providerUserId, p.providerUserId)))
       .limit(1);
 
     let userId: string;
@@ -49,25 +63,25 @@ export async function upsertTelegramUser(
       // Профиль обновляем не чаще раза в 5 минут, чтобы не писать в базу на каждый свайп.
       const touched = await tx
         .update(users)
-        .set({ lastSeenAt: sql`now()`, displayName, languageCode: tg.language_code ?? null })
+        .set({ lastSeenAt: sql`now()`, displayName: p.displayName, languageCode: p.languageCode ?? null })
         .where(and(eq(users.id, userId), sql`${users.lastSeenAt} < now() - interval '5 minutes'`))
         .returning({ id: users.id });
       if (touched.length) {
         await tx
           .update(identities)
           .set({
-            username: tg.username ?? null,
-            firstName: tg.first_name ?? null,
-            lastName: tg.last_name ?? null,
-            isPremium: tg.is_premium ?? null,
+            username: p.username ?? null,
+            firstName: p.firstName ?? null,
+            lastName: p.lastName ?? null,
+            isPremium: p.isPremium ?? null,
             updatedAt: sql`now()`,
           })
-          .where(and(eq(identities.provider, 'telegram'), eq(identities.providerUserId, providerUserId)));
+          .where(and(eq(identities.provider, p.provider), eq(identities.providerUserId, p.providerUserId)));
       }
     } else {
       const [u] = await tx
         .insert(users)
-        .values({ displayName, languageCode: tg.language_code ?? null, startParam })
+        .values({ displayName: p.displayName, languageCode: p.languageCode ?? null, startParam })
         .returning({ id: users.id });
       userId = u.id;
       isNewUser = true;
@@ -76,12 +90,12 @@ export async function upsertTelegramUser(
         .insert(identities)
         .values({
           userId,
-          provider: 'telegram',
-          providerUserId,
-          username: tg.username ?? null,
-          firstName: tg.first_name ?? null,
-          lastName: tg.last_name ?? null,
-          isPremium: tg.is_premium ?? null,
+          provider: p.provider,
+          providerUserId: p.providerUserId,
+          username: p.username ?? null,
+          firstName: p.firstName ?? null,
+          lastName: p.lastName ?? null,
+          isPremium: p.isPremium ?? null,
         })
         .onConflictDoNothing()
         .returning({ id: identities.id });
@@ -89,10 +103,59 @@ export async function upsertTelegramUser(
     }
 
     const roles: Role[] = ['client'];
-    if (adminIds.has(providerUserId)) roles.push('admin');
-    else if (moderatorIds.has(providerUserId)) roles.push('moderator');
-    return { id: userId, telegramId: providerUserId, displayName, roles, isNewUser, startParam, allowsWriteToPm: tg.allows_write_to_pm === true };
+    if (adminIds.has(p.providerUserId)) roles.push('admin');
+    else if (moderatorIds.has(p.providerUserId)) roles.push('moderator');
+    return {
+      id: userId,
+      provider: p.provider,
+      providerUserId: p.providerUserId,
+      telegramId: p.provider === 'telegram' ? p.providerUserId : '',
+      displayName: p.displayName,
+      roles,
+      isNewUser,
+      startParam,
+      allowsWriteToPm,
+    };
   });
+}
+
+/** Вход из Telegram Mini App или из бота (/start). */
+export async function upsertTelegramUser(
+  db: Db,
+  tg: TelegramUser,
+  startParam: string | null,
+  adminIds: Set<string>,
+  moderatorIds: Set<string> = new Set(),
+): Promise<CurrentUser> {
+  return upsertProfile(
+    db,
+    {
+      provider: 'telegram',
+      providerUserId: String(tg.id),
+      displayName: nameOf(tg),
+      languageCode: tg.language_code ?? null,
+      username: tg.username ?? null,
+      firstName: tg.first_name ?? null,
+      lastName: tg.last_name ?? null,
+      isPremium: tg.is_premium ?? null,
+    },
+    startParam,
+    adminIds,
+    moderatorIds,
+    tg.allows_write_to_pm === true,
+  );
+}
+
+/** Вход из VK Mini App. Имя в параметрах запуска VK не приходит — заполнится позже. */
+export async function upsertVkUser(
+  db: Db,
+  vkUserId: string,
+  startParam: string | null,
+  adminIds: Set<string>,
+  moderatorIds: Set<string> = new Set(),
+  displayName: string | null = null,
+): Promise<CurrentUser> {
+  return upsertProfile(db, { provider: 'vk', providerUserId: vkUserId, displayName }, startParam, adminIds, moderatorIds, false);
 }
 
 /** Админ или модератор: может проверять и блокировать анекдоты. */

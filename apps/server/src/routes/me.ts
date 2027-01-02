@@ -10,7 +10,7 @@ import { readSettings } from './settings.js';
 import { isDailyTopEnabled, sendDateFromStartParam, sendWelcome } from '../daily/dailyTop.js';
 
 /** Вызывается при каждом открытии Mini App: начинает сессию и пишет app_open. */
-export async function meRoutes(app: FastifyInstance, opts: { config: Config; db: Db; botApi: Api }) {
+export async function meRoutes(app: FastifyInstance, opts: { config: Config; db: Db; botApi: Api | null }) {
   const { db } = opts;
   app.get('/api/me', async (req): Promise<MeResponse> => {
     const u = req.currentUser;
@@ -28,7 +28,7 @@ export async function meRoutes(app: FastifyInstance, opts: { config: Config; db:
         from users u left join user_settings s on s.user_id = u.id where u.id = ${u.id}`)),
     ];
     // Приветствие от бота — чтобы бот появился в списке чатов без /start (ТЗ, раздел 4.1). Не задерживает ответ.
-    if (st.can_message && !st.welcomed && platform === 'telegram') {
+    if (opts.botApi && st.can_message && !st.welcomed && platform === 'telegram') {
       void sendWelcome(db, opts.botApi, opts.config, u.id, u.telegramId).catch((e) => req.log.warn({ err: String(e) }, 'welcome failed'));
     }
     // Переход кнопкой «Ещё смешнее →» из рассылки «Топ анекдот дня».
@@ -49,7 +49,7 @@ export async function meRoutes(app: FastifyInstance, opts: { config: Config; db:
       sharedCard: await handleReferral(db, u, sessionId),
       settings: await readSettings(db, u.id),
       dailyTop: {
-        enabled: await isDailyTopEnabled(db),
+        enabled: opts.config.PLATFORM === 'telegram' && (await isDailyTopEnabled(db)),
         canMessage: st.can_message,
         likes: st.likes,
         askAfterLikes: opts.config.DAILY_TOP_ASK_AFTER_LIKES,

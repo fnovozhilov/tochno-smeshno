@@ -3,10 +3,12 @@ import { z } from 'zod';
 /** Все настройки берутся из переменных окружения (в Railway — вкладка Variables). */
 const schema = z.object({
   APP_ENV: z.enum(['local', 'staging', 'production']).default('local'),
+  /** Платформа этого сервера: telegram — Mini App + бот, vk — Mini App ВКонтакте. */
+  PLATFORM: z.enum(['telegram', 'vk']).default('telegram'),
   PORT: z.coerce.number().default(3000),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL не задан'),
-  BOT_TOKEN: z.string().min(1, 'BOT_TOKEN не задан'),
-  BOT_USERNAME: z.string().min(1).transform((s) => s.replace(/^@/, '')),
+  BOT_TOKEN: z.string().default(''),
+  BOT_USERNAME: z.string().default('').transform((s) => s.replace(/^@/, '')),
   MINIAPP_SHORT_NAME: z.string().default('app'),
   ADMIN_TELEGRAM_IDS: z
     .string()
@@ -14,6 +16,19 @@ const schema = z.object({
     .transform((s) => new Set(s.split(/[\s,;]+/).filter(Boolean))),
   /** Модераторы: Telegram ID через запятую. */
   MODERATOR_TELEGRAM_IDS: z
+    .string()
+    .default('')
+    .transform((s) => new Set(s.split(/[\s,;]+/).filter(Boolean))),
+  /** VK: ID мини-приложения из кабинета разработчика VK. */
+  VK_APP_ID: z.coerce.number().int().positive().optional(),
+  /** VK: защищённый ключ приложения (client_secret). Секрет, в код не попадает. */
+  VK_APP_SECRET: z.string().default(''),
+  /** Админы и модераторы VK: числовые VK ID через запятую. */
+  ADMIN_VK_IDS: z
+    .string()
+    .default('')
+    .transform((s) => new Set(s.split(/[\s,;]+/).filter(Boolean))),
+  MODERATOR_VK_IDS: z
     .string()
     .default('')
     .transform((s) => new Set(s.split(/[\s,;]+/).filter(Boolean))),
@@ -59,7 +74,7 @@ const schema = z.object({
   INIT_DATA_MAX_AGE_SEC: z.coerce.number().default(24 * 60 * 60),
 });
 
-export type Config = z.infer<typeof schema> & { publicUrl: string | null; botMode: 'webhook' | 'polling' | 'off' };
+export type Config = z.infer<typeof schema> & { publicUrl: string | null; botMode: 'webhook' | 'polling' | 'off'; vkAppUrl: string | null };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = schema.safeParse(env);
@@ -68,7 +83,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error(`Ошибка в переменных окружения:\n${msg}`);
   }
   const c = parsed.data;
+  // Обязательные поля зависят от платформы: для VK бот не нужен, для Telegram не нужен ключ VK.
+  const missing: string[] = [];
+  if (c.PLATFORM === 'telegram') {
+    if (!c.BOT_TOKEN) missing.push('BOT_TOKEN: нужен при PLATFORM=telegram');
+    if (!c.BOT_USERNAME) missing.push('BOT_USERNAME: нужен при PLATFORM=telegram');
+  } else {
+    if (!c.VK_APP_ID) missing.push('VK_APP_ID: нужен при PLATFORM=vk');
+    if (!c.VK_APP_SECRET) missing.push('VK_APP_SECRET: нужен при PLATFORM=vk');
+  }
+  if (missing.length) throw new Error(`Ошибка в переменных окружения:\n${missing.join('\n')}`);
   const publicUrl = c.PUBLIC_URL ?? (c.RAILWAY_PUBLIC_DOMAIN ? `https://${c.RAILWAY_PUBLIC_DOMAIN}` : null);
-  const botMode = c.BOT_MODE ?? (publicUrl ? 'webhook' : 'off');
-  return { ...c, publicUrl, botMode };
+  const botMode = c.PLATFORM === 'vk' ? 'off' : (c.BOT_MODE ?? (publicUrl ? 'webhook' : 'off'));
+  const vkAppUrl = c.PLATFORM === 'vk' && c.VK_APP_ID ? `https://vk.com/app${c.VK_APP_ID}` : null;
+  return { ...c, publicUrl, botMode, vkAppUrl };
 }

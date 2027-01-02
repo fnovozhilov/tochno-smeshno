@@ -19,11 +19,15 @@ const uuid = z.string().uuid();
  * 3) result — Mini App сообщает, отправлено ли. Пересылка засчитывается только при отправке.
  * Картинку Telegram забирает по ссылке /share/img/<id>.jpg (формат JPEG обязателен).
  */
-export async function shareRoutes(app: FastifyInstance, opts: { config: Config; db: Db; botApi: Api }) {
+export async function shareRoutes(app: FastifyInstance, opts: { config: Config; db: Db; botApi: Api | null }) {
   const { config, db, botApi } = opts;
+  const isVk = config.PLATFORM === 'vk';
   const params: RatingParams = { a: config.RATING_A, b: config.RATING_B, c: config.RATING_C, d: config.RATING_D, e: config.RATING_E };
   const cache = createImageCache();
-  const appLink = (startParam: string) => `https://t.me/${config.BOT_USERNAME}/${config.MINIAPP_SHORT_NAME}?startapp=${startParam}`;
+  const appLink = (startParam: string) =>
+    isVk ? `${config.vkAppUrl}#${startParam}` : `https://t.me/${config.BOT_USERNAME}/${config.MINIAPP_SHORT_NAME}?startapp=${startParam}`;
+  /** Подпись внизу картинки: в Telegram — @бот, в VK — адрес мини-приложения. */
+  const cardFooter = isVk ? `vk.com/app${config.VK_APP_ID}` : config.BOT_USERNAME;
 
   // Публичная картинка анекдота (без авторизации: её скачивает Telegram).
   app.get('/share/img/:file', async (req, reply) => {
@@ -36,7 +40,7 @@ export async function shareRoutes(app: FastifyInstance, opts: { config: Config; 
       const rows = await db.execute<{ text: string }>(sql`
         select text from content_items where short_id = ${m[1]} and review_status <> 'blocked' and text is not null`);
       if (!rows[0]) return reply.code(404).send();
-      img = await renderShareCard(rows[0].text, config.BOT_USERNAME);
+      img = await renderShareCard(rows[0].text, cardFooter);
       cache.set(key, img);
     }
     return reply.header('Content-Type', 'image/jpeg').header('Cache-Control', 'public, max-age=604800, immutable').send(img);
@@ -47,7 +51,7 @@ export async function shareRoutes(app: FastifyInstance, opts: { config: Config; 
     const key = `invite:${config.SHARE_CARD_DESIGN_VERSION}`;
     let img = cache.get(key);
     if (!img) {
-      img = await renderInviteCard(config.BOT_USERNAME);
+      img = await renderInviteCard(cardFooter);
       cache.set(key, img);
     }
     return reply.header('Content-Type', 'image/jpeg').header('Cache-Control', 'public, max-age=604800, immutable').send(img);
@@ -61,7 +65,9 @@ export async function shareRoutes(app: FastifyInstance, opts: { config: Config; 
     const text = 'Анекдоты, которые смешны именно тебе. Листай: вправо — смешно, влево — нет.';
     const fallbackUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
     await logEvent(db, { userId: u.id, sessionId, type: 'invite_click' });
-    if (!config.publicUrl) return { preparedMessageId: null, fallbackUrl };
+    // VK: окно «Поделиться» открывает клиент (VKWebAppShare) — сервер отдаёт ссылку и текст.
+    if (isVk) return { preparedMessageId: null, fallbackUrl: link, vkShare: { link, text } };
+    if (!config.publicUrl || !botApi) return { preparedMessageId: null, fallbackUrl };
     try {
       const photoUrl = `${config.publicUrl}/share/invite-v${config.SHARE_CARD_DESIGN_VERSION}.jpg`;
       const prepared = await botApi.savePreparedInlineMessage(
@@ -103,7 +109,12 @@ export async function shareRoutes(app: FastifyInstance, opts: { config: Config; 
       insert into shares (content_id, user_id) values (${b.contentId}, ${u.id}) returning id`);
     await logEvent(db, { userId: u.id, sessionId, type: 'share_click', contentId: b.contentId });
 
-    if (!config.publicUrl) return { shareId: share.id, preparedMessageId: null, fallbackUrl };
+    // VK: сообщение другу отправляет сам пользователь (VKWebAppShare): текст анекдота + ссылка.
+    if (isVk) {
+      const vkText = `${item.text}\n\nЕщё смешнее — в «Точно смешно»`;
+      return { shareId: share.id, preparedMessageId: null, fallbackUrl: link, vkShare: { link, text: vkText } };
+    }
+    if (!config.publicUrl || !botApi) return { shareId: share.id, preparedMessageId: null, fallbackUrl };
     try {
       const photoUrl = `${config.publicUrl}/share/img/${item.short_id}-v${config.SHARE_CARD_DESIGN_VERSION}.jpg`;
       const prepared = await botApi.savePreparedInlineMessage(
